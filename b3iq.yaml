@@ -11,12 +11,13 @@ sandboxes:
   - name: swarm
     template: code-interpreter
     vcpu: 1
-    memory_mib: 512
+    memory_mib: 1024
 
-volumes:
-  swarmdata:
-    size_gib: 1
-    description: SQLite swarm replay history, agent telemetry, exploit logs, and verified diffs
+# Optional persistent volume for cross-deploy SQLite replay history (uncomment if desired):
+# volumes:
+#   swarmdata:
+#     size_gib: 1
+#     description: SQLite swarm replay history, agent telemetry, exploit logs, and verified diffs
 
 services:
   - name: swarm
@@ -29,14 +30,11 @@ services:
         mode: allowlist
         allow: [registry.npmjs.org]
     command: [node, src/server.ts]
-    mounts:
-      - volume: swarmdata
-        path: /data
     env:
-      DATA_DIR: /data
+      DATA_DIR: /tmp/swarm-data
       B3IQ_MODEL: b3os/default
       SANDBOX_VCPU: "1"
-      SANDBOX_MEMORY_MIB: "512"
+      SANDBOX_MEMORY_MIB: "1024"
       PORT: "8000"
     ports:
       - port: 8000

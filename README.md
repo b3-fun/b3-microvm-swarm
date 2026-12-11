@@ -33,16 +33,18 @@ Every run tears down parent and child VMs inside a `finally` block. If an org co
 
 ## B3IQ vs. DIY Stack
 
-Active team baseline: 1,000 swarm runs/month, 4 developers, identical `Qwen 3.5 9B FP8` token rates (`$0.10/1M` input, `$0.30/1M` output). Source data: [`b3-platform-benchmarks`](https://github.com/b3-fun/b3-platform-benchmarks).
+![B3IQ vs. DIY Stack — Swarm OS](./assets/stack-comparison.svg)
+
+Active team baseline: 1,000 swarm runs/month (1 parent + 4 specialist microVMs per run), 4 developers, identical `Qwen 3.5 9B FP8` token rates (`$0.10/1M` input, `$0.30/1M` output). Source data: [`b3-platform-benchmarks`](https://github.com/b3-fun/b3-platform-benchmarks).
 
 | Dimension | B3IQ Unified (`1 b3iq.yaml`) | Vercel + Turso + OpenRouter | Railway + E2B + OpenRouter |
 | :--- | :--- | :--- | :--- |
-| **Monthly cost (team)** | **$9.18 / mo** | $111.50 / mo (12.1×) | $174.72 / mo (19.0×) |
+| **Monthly cost (team)** | **$9.00 / mo** | $111.50 / mo (12.4×) | $174.35 / mo (19.4×) |
+| **Monthly cost (scale, 10k)** | **$39.93 / mo** | $154.00 / mo (3.9×) | $213.50 / mo (5.3×) |
 | **Vendors / external keys** | **1 vendor · 0 keys** | 3 vendors · 2 keys | 3 vendors · 2 keys |
-| **MicroVM forking** | Native RAM COW fork | Cold recreate | WAN container spawn |
+| **MicroVM forking** | Native RAM COW fork | Cold recreate / disk snapshot | WAN container spawn |
 | **Network isolation** | `egress: deny` default | App-level rules | Separate E2B config |
-| **12-turn agent loop** | **4.05 s p50 / 4.25 s p99** | 28.4 s p50 / 142 s p99 | 34.02 s p50 / 229.91 s p99 |
-| **Replay storage** | Co-located 1 GiB SQLite (`/data`) | External Turso HTTP DB | External volume + WAN hops |
+| **12-turn agent loop** | **4.05 s p50 / 4.25 s p99** | Cross-vendor tail hops | 34.02 s p50 / 229.91 s p99 |
 
 Solo hobby workloads under 100 runs/month can cost less on Vercel Hobby (`$0` plan) or Railway Hobby (`$5` plan) than B3IQ's 512 MiB always-on RAM (`$5.48/mo`), at the tradeoff of wiring three vendor accounts and managing external keys.
 
