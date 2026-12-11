@@ -1,0 +1,25 @@
+{
+  "name": "b3-microvm-swarm",
+  "version": "1.0.0",
+  "description": "Swarm OS — Live Firecracker microVM agent swarm with COW forking, egress-deny red-teaming, zero-key inference, and SQLite replay on B3IQ.",
+  "type": "module",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "start": "node src/server.ts",
+    "dev": "node --watch src/server.ts",
+    "demo": "DEMO_MODE=1 node src/server.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/swarm.test.ts"
+  },
+  "dependencies": {
+    "@hono/node-server": "^1.14.1",
+    "hono": "^4.7.6"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "typescript": "^5.8.3"
+  }
+}

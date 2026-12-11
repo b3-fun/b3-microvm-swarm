@@ -1,0 +1,5 @@
+{"id":"preset-catalog","input":{"action":"validate_presets"},"expected":{"contains":"3 flagship missions"}}
+{"id":"diff-engine","input":{"action":"diff_check","before":"def verify(a, b):\n    return a == b\n","after":"import hmac\ndef verify(a, b):\n    return hmac.compare_digest(a, b)\n"},"expected":{"contains":"+    return hmac.compare_digest(a, b)"}}
+{"id":"server-timing-parser","input":{"action":"parse_server_timing","header":"pause;dur=0.25, snapshot;dur=12.4, resume;dur=0.14, restore;dur=18.2, bind;dur=3.1, total;dur=34.09"},"expected":{"contains":"total=34.09ms"}}
+{"id":"concurrency-fallback","input":{"action":"concurrency_fallback","status":429,"code":"concurrency_limited","detail":"org already has 1 sandboxes running (limit of 3)"},"expected":{"contains":"slots=2"}}
+{"id":"cost-estimator","input":{"action":"cost_estimate","prompt_tokens":3200,"completion_tokens":1800,"vm_seconds":12},"expected":{"contains":"usd="}}

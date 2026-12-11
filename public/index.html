@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      try {
+        var saved = localStorage.getItem("color-scheme");
+        var theme = saved === "dark" ? "dark" : "light";
+        document.documentElement.dataset.theme = theme;
+        document.querySelector('meta[name="color-scheme"]').content = theme;
+      } catch (_) {
+        document.documentElement.dataset.theme = "light";
+      }
+    </script>
+    <title>Swarm OS — Live Firecracker Agent Swarm on B3IQ</title>
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="stylesheet" href="./b3iq-ui.css" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#topology-section">Skip to swarm topology</a>
+
+    <header class="topbar">
+      <div class="topbar-inner b3-topbar">
+        <div class="b3-topbar-left brand">
+          <span class="b3-brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 28 28" width="28" height="28" fill="none">
+              <g transform="translate(14 14) scale(0.072) translate(-160.41 -103.17)">
+                <path d="M231.076 91.958H237.162C243.305 91.958 247.826 91.4364 250.724 90.3931C253.738 89.3499 255.244 86.51 255.244 81.8734C255.244 76.5413 254.201 73.0638 252.115 71.441C250.028 69.7023 245.45 68.8329 238.379 68.8329H236.814L219.246 68.3113L204.287 68.8329C199.187 68.8329 195.303 69.7602 192.637 71.6149C190.087 73.3536 188.812 76.6572 188.812 81.5256V84.6553H156.124C156.124 70.7455 158.326 61.1245 162.731 55.7924C167.252 50.4603 174.265 47.3886 183.77 46.5772C193.391 45.6498 198.671 45.1282 203.076 45.0123C207.597 44.7805 213.393 44.6646 220.463 44.6646H225.158L250.376 45.1862C263.59 45.1862 273.153 47.4465 279.065 51.9672C285.093 56.372 288.106 64.9497 288.106 77.7004C288.106 81.4097 287.875 84.5394 287.411 87.0895C286.947 89.6397 285.904 92.1319 284.281 94.5661C282.774 96.8844 279.876 98.797 275.588 100.304C270.487 101.695 266.894 102.68 264.807 103.26C274.892 104.419 281.789 106.737 285.498 110.215C289.208 113.576 291.062 120.241 291.062 130.21C291.062 140.411 288.164 148.235 282.369 153.683C276.689 159.015 264.46 161.681 245.681 161.681H219.942L199.418 161.507C184.118 161.507 172.932 159.421 165.861 155.248C158.906 150.959 155.428 141.628 155.428 127.254L155.776 120.995H187.595C187.595 127.138 188.638 131.485 190.725 134.035C192.811 136.469 196.868 137.687 202.896 137.687L221.333 137.86H239.074L243.073 138.034C247.594 138.034 251.187 137.281 253.853 135.774C256.635 134.267 258.026 131.311 258.026 126.906C258.026 122.038 256.925 118.734 254.723 116.996C252.52 115.141 248.927 114.214 243.943 114.214L235.423 114.388H209.336V91.958H231.076Z" fill="#ffffff" />
+                <path d="M29.7458 45.4004H125.369C138.707 45.4004 145.983 46.613 152.046 49.5579C161.4 54.4083 165.211 62.2037 165.211 76.9282C165.211 91.6527 160.014 99.7944 149.101 101.873C160.014 104.731 165.038 113.306 165.038 130.11C165.038 146.913 161.227 152.11 152.046 156.96C146.676 159.732 138.707 160.944 125.369 160.944H29.7458V45.4004ZM114.455 91.4794C121.211 91.4794 123.636 91.133 125.888 90.0936C128.66 88.5345 130.392 85.4164 130.392 81.4321C130.392 77.4478 128.14 73.2903 124.329 71.9045C122.077 71.2116 120.345 71.0384 113.589 71.0384H64.0453V91.4794H114.455ZM114.455 135.133C121.211 135.133 123.636 134.787 125.888 133.747C128.66 132.188 130.392 129.07 130.392 125.086C130.392 121.102 128.14 116.944 124.329 115.558C122.077 114.865 120.345 114.692 113.589 114.692H64.0453V135.133H114.455Z" fill="#ffffff" />
+              </g>
+            </svg>
+          </span>
+          <h1>Swarm OS</h1>
+          <span class="brand-subtitle">Firecracker Agent Swarm</span>
+        </div>
+
+        <div class="b3-topbar-right">
+          <span id="runtime-status" class="b3-status-inline" data-tone="live" title="Firecracker swarm runtime status">
+            <span id="runtime-dot" class="b3-live-dot" aria-hidden="true"></span>
+            <span id="runtime-label">Ready</span>
+          </span>
+
+          <span class="b3-vdiv" aria-hidden="true"></span>
+
+          <button
+            type="button"
+            id="btn-history-jump"
+            class="b3-btn b3-btn-raised"
+            data-size="sm"
+            title="View persisted SQLite swarm history"
+          >
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="8" cy="8" r="5.75" />
+              <path d="M8 4.75V8l2.25 1.5" />
+            </svg>
+            <span>History</span>
+            <span id="history-count" class="b3-count">0</span>
+          </button>
+
+          <button
+            type="button"
+            id="btn-compare-jump"
+            class="b3-btn b3-btn-raised"
+            data-size="sm"
+            title="Compare B3IQ vs stitched stacks"
+          >
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 12.5V8.5M8 12.5V3.5M13 12.5V6.5" />
+            </svg>
+            <span>Compare</span>
+          </button>
+
+          <button
+            type="button"
+            id="btn-theme-toggle"
+            class="b3-btn b3-btn-raised"
+            data-size="sm"
+            data-icon
+            aria-label="Toggle color theme"
+            title="Switch light and dark theme"
+          >
+            <svg class="icon-sun" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <circle cx="10" cy="10" r="3.5" stroke="currentColor" stroke-width="1.6" />
+              <path d="M10 2.5V4.2M10 15.8V17.5M2.5 10H4.2M15.8 10H17.5M4.7 4.7L5.9 5.9M14.1 14.1L15.3 15.3M15.3 4.7L14.1 5.9M5.9 14.1L4.7 15.3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+            </svg>
+            <svg class="icon-moon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path d="M15.8 12.2A6.5 6.5 0 0 1 7.8 4.2a6.5 6.5 0 1 0 8 8Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" />
+            </svg>
+            <span class="sr-only theme-label-light">Switch to light theme</span>
+            <span class="sr-only theme-label-dark">Switch to dark theme</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <!-- Single-Row Mission Control Bar (36px unified controls) -->
+      <section class="b3-card mission-card" aria-label="Mission controls">
+        <form id="swarm-form" class="mission-form" novalidate>
+          <div class="mission-row">
+            <div id="preset-bar" class="preset-bar" role="tablist" aria-label="Swarm mission presets"></div>
+
+            <div class="mission-input-wrap">
+              <input
+                id="input-custom-prompt"
+                name="prompt"
+                type="text"
+                class="b3-sunken b3-input mission-input"
+                placeholder="Or enter a custom Python challenge..."
+                maxlength="500"
+                autocomplete="off"
+                aria-label="Custom mission prompt"
+              />
+              <button
+                type="button"
+                id="btn-code-drawer"
+                class="b3-btn b3-btn-raised"
+                data-icon
+                aria-expanded="false"
+                aria-controls="code-drawer"
+                title="Inspect or edit source & tests"
+              >
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5" />
+                </svg>
+              </button>
+            </div>
+
+            <div class="mission-launch-group">
+              <div id="vm-count-seg" class="b3-seg" data-size="lg" role="group" aria-label="Swarm VM size">
+                <button type="button" data-vm-count="2" aria-pressed="false">2 VMs</button>
+                <button type="button" data-vm-count="4" class="active" aria-pressed="true">4 VMs</button>
+              </div>
+
+              <button type="submit" id="btn-launch" class="b3-btn b3-btn-brand" title="Launch Firecracker agent swarm (⌘↩)">
+                <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <path d="M9.1 1.75 3.5 9h4.15l-.75 5.25L12.5 7H8.35l.75-5.25Z" fill="currentColor" />
+                </svg>
+                <span id="btn-launch-label">Launch Swarm</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="form-error" class="inline-alert" role="alert" hidden></div>
+
+          <!-- Collapsible Source & Test Code Drawer -->
+          <div id="code-drawer" class="code-drawer" hidden>
+            <div class="editor-grid">
+              <div class="editor-pane b3-sunken">
+                <div class="editor-header">
+                  <span class="mono-filename">service.py</span>
+                  <span class="mono-subtle tabular-nums" id="source-lines-label">0 lines</span>
+                </div>
+                <textarea
+                  id="input-source"
+                  class="code-editor"
+                  spellcheck="false"
+                  autocapitalize="off"
+                  autocomplete="off"
+                  aria-label="Target Python source code"
+                  rows="10"
+                ></textarea>
+              </div>
+              <div class="editor-pane b3-sunken">
+                <div class="editor-header">
+                  <span class="mono-filename">tests.py</span>
+                  <span class="mono-subtle tabular-nums" id="test-lines-label">0 lines</span>
+                </div>
+                <textarea
+                  id="input-tests"
+                  class="code-editor"
+                  spellcheck="false"
+                  autocapitalize="off"
+                  autocomplete="off"
+                  aria-label="Python unit tests"
+                  rows="10"
+                ></textarea>
+              </div>
+            </div>
+          </div>
+        </form>
+      </section>
+
+      <!-- 4 Crisp KPI Cards (Unified Strip, Tabular Numbers) -->
+      <section class="b3-strip kpi-strip" aria-label="Swarm telemetry KPIs">
+        <div class="kpi-tile">
+          <span class="b3-label">MicroVM Fork</span>
+          <div class="b3-kpi" id="kpi-fork">--<span class="kpi-unit"> ms</span></div>
+          <div class="kpi-sub" id="kpi-fork-sub">4 isolated VMs · egress: deny</div>
+        </div>
+
+        <div class="kpi-tile">
+          <span class="b3-label">Verification</span>
+          <div class="b3-kpi kpi-value-text" id="kpi-verify">Standby</div>
+          <div class="kpi-sub" id="kpi-verify-sub">0 exploits · 0 regressions</div>
+        </div>
+
+        <div class="kpi-tile">
+          <span class="b3-label">Run Cost</span>
+          <div class="b3-kpi" id="kpi-cost">$0.000</div>
+          <div class="kpi-sub" id="kpi-cost-sub">0 external API keys</div>
+        </div>
+
+        <div class="kpi-tile">
+          <span class="b3-label">Stack Advantage</span>
+          <div class="b3-kpi kpi-value-text" id="kpi-stack">1 vendor</div>
+          <div class="kpi-sub" id="kpi-stack-sub">vs 3 stitched · $9 vs $175/mo</div>
+        </div>
+      </section>
+
+      <!-- Hero Centerpiece: Live Interactive Firecracker Swarm Topology Graph -->
+      <section id="topology-section" class="b3-card topology-card" data-kind="box" aria-labelledby="topology-heading">
+        <div class="b3-panel-head">
+          <div class="panel-head-title">
+            <h2 id="topology-heading" class="b3-heading">Swarm topology</h2>
+            <span id="topo-mission-label" class="panel-head-sub">Zero-Day Patch</span>
+            <span id="topo-mode-chip" class="b3-pill" data-tone="quiet">COW Fork · egress: deny</span>
+          </div>
+
+          <div class="topo-toolbar">
+            <span id="topo-elapsed" class="topo-stat tabular-nums">--</span>
+            <span class="b3-vdiv" aria-hidden="true"></span>
+            <span id="topo-teardown" class="topo-stat tabular-nums">0 active VMs</span>
+            <span class="b3-vdiv" aria-hidden="true"></span>
+
+            <details id="export-menu" class="b3-menu">
+              <summary class="b3-btn b3-btn-raised" data-size="sm">
+                <span>Export</span>
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="m4.5 6.5 3.5 3.5 3.5-3.5" />
+                </svg>
+              </summary>
+              <div class="b3-menu-panel" role="menu" aria-label="Export swarm artifacts">
+                <button type="button" id="btn-export-diff" class="b3-menu-item" role="menuitem" disabled>
+                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M8 2.5v7.25M5.25 7.25 8 10l2.75-2.75M3 12.5h10" />
+                  </svg>
+                  <span>Patch diff (.diff)</span>
+                </button>
+                <button type="button" id="btn-export-json" class="b3-menu-item" role="menuitem" disabled>
+                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M5.5 3.5c-1 0-1.5.5-1.5 1.5v1.5c0 .75-.5 1.5-1.25 1.5.75 0 1.25.75 1.25 1.5V11c0 1 .5 1.5 1.5 1.5M10.5 3.5c1 0 1.5.5 1.5 1.5v1.5c0 .75.5 1.5 1.25 1.5-.75 0-1.25.75-1.25 1.5V11c0 1-.5 1.5-1.5 1.5" />
+                  </svg>
+                  <span>Telemetry JSON</span>
+                </button>
+                <button type="button" id="btn-open-timing" class="b3-menu-item" role="menuitem" disabled>
+                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="8" cy="8" r="5.75" />
+                    <path d="M8 4.75V8l2.25 1.5" />
+                  </svg>
+                  <span>Fork Server-Timing</span>
+                </button>
+              </div>
+            </details>
+          </div>
+        </div>
+
+        <div class="topology-stage" id="topology-stage" data-vm-count="4">
+          <div id="swarm-error-banner" class="inline-alert" role="alert" hidden></div>
+          <div id="fallback-banner" class="fallback-banner" hidden></div>
+
+          <div class="dag-grid" id="dag-grid">
+            <!-- Left Node: Parent Snapshot -->
+            <button type="button" id="node-parent" class="topo-node topo-endpoint" data-node-id="parent" aria-pressed="false">
+              <div class="topo-node-top">
+                <span class="node-role-tag">
+                  <span class="node-dot" id="dot-parent" data-state="idle"></span>
+                  SNAPSHOT
+                </span>
+                <span class="mono-tag">egress: deny</span>
+              </div>
+              <div class="topo-node-title">Parent microVM</div>
+              <div class="topo-node-sub">code-interpreter · 512 MiB</div>
+              <div class="topo-node-foot tabular-nums" id="parent-foot">Boot -- ms · Seed -- ms</div>
+              <span class="port-dot port-right" aria-hidden="true"></span>
+            </button>
+
+            <!-- Left SVG Bezier Fan-Out -->
+            <div class="dag-edges dag-edges-left" id="edges-left-wrap">
+              <svg id="svg-edges-left" class="dag-svg" viewBox="0 0 124 254" preserveAspectRatio="none" aria-hidden="true"></svg>
+              <button type="button" id="fork-pill-btn" class="edge-pill tabular-nums" title="Inspect Firecracker COW fork timing">
+                <span id="fork-pill-label">COW fork</span>
+              </button>
+            </div>
+
+            <!-- Center Column: Specialist Agent MicroVM Cards -->
+            <div id="agent-stack" class="agent-stack" role="list" aria-label="Specialist Firecracker agents"></div>
+
+            <!-- Right SVG Bezier Converge -->
+            <div class="dag-edges dag-edges-right" id="edges-right-wrap">
+              <svg id="svg-edges-right" class="dag-svg" viewBox="0 0 112 254" preserveAspectRatio="none" aria-hidden="true"></svg>
+              <span id="verify-pill" class="edge-pill tabular-nums">Verify</span>
+            </div>
+
+            <!-- Right Node: Verified Patch -->
+            <button type="button" id="node-synthesis" class="topo-node topo-endpoint" data-node-id="synthesis" aria-pressed="false">
+              <span class="port-dot port-left" aria-hidden="true"></span>
+              <div class="topo-node-top">
+                <span class="node-role-tag">
+                  <span class="node-dot" id="dot-synthesis" data-state="idle"></span>
+                  <span id="synth-badge">PATCH</span>
+                </span>
+                <span class="mono-tag tabular-nums" id="synth-sha">unsigned</span>
+              </div>
+              <div class="topo-node-title" id="synth-title">Verified Patch</div>
+              <div class="topo-node-sub tabular-nums" id="synth-diff-stat">service.py · waiting</div>
+              <div class="topo-node-foot tabular-nums" id="synth-foot">0 exploits · 0 regressions</div>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Selected MicroVM Inspector + Why B3IQ Split -->
+      <section id="inspector-section" class="b3-card inspector-card" data-kind="box" aria-labelledby="inspector-heading">
+        <div class="b3-panel-head">
+          <div class="panel-head-title">
+            <h2 id="inspector-heading" class="b3-heading">MicroVM inspector</h2>
+            <span id="inspector-selected-label" class="panel-head-sub mono-subtle">Select any node in the graph</span>
+          </div>
+
+          <div id="inspector-tabs" class="b3-tabs" role="tablist" aria-label="Inspector views">
+            <button type="button" role="tab" data-tab="terminal" aria-selected="true" class="active">Terminal</button>
+            <button type="button" role="tab" data-tab="diff" aria-selected="false">Patch Diff</button>
+            <button type="button" role="tab" data-tab="redteam" aria-selected="false">Red-Team</button>
+            <button type="button" role="tab" data-tab="why" aria-selected="false">Why B3IQ</button>
+          </div>
+        </div>
+
+        <div class="b3-card-body inspector-body">
+          <!-- Tab 1: Live MicroVM Terminal -->
+          <div id="panel-terminal" class="insp-pane" role="tabpanel">
+            <div class="terminal-toolbar">
+              <div id="terminal-node-strip" class="node-quick-strip"></div>
+              <span id="terminal-vm-meta" class="mono-subtle tabular-nums">egress: deny</span>
+            </div>
+            <div id="terminal-output" class="term-view" aria-live="polite"></div>
+          </div>
+
+          <!-- Tab 2: Verified Patch Diff -->
+          <div id="panel-diff" class="insp-pane" role="tabpanel" hidden>
+            <div class="diff-toolbar">
+              <div id="diff-meta" class="diff-meta tabular-nums">No patch diff yet. Launch a swarm to synthesize and verify a patch.</div>
+              <button type="button" id="btn-copy-diff" class="b3-btn b3-btn-raised" data-size="xs" disabled>Copy patch</button>
+            </div>
+            <div id="diff-view" class="diff-view"></div>
+          </div>
+
+          <!-- Tab 3: Red-Team Security Matrix & Benchmark -->
+          <div id="panel-redteam" class="insp-pane" role="tabpanel" hidden>
+            <div class="redteam-split">
+              <div class="redteam-matrix-wrap">
+                <div class="section-mini-head">
+                  <span class="b3-label">Live exploit &amp; isolation probes</span>
+                  <span id="redteam-summary-pill" class="b3-pill" data-tone="quiet">Standby</span>
+                </div>
+                <table class="b3-table redteam-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Attack vector</th>
+                      <th scope="col">Baseline</th>
+                      <th scope="col">Patched VM</th>
+                      <th scope="col">Evidence</th>
+                    </tr>
+                  </thead>
+                  <tbody id="redteam-tbody">
+                    <tr>
+                      <td colspan="4" class="empty-cell">Run a swarm to execute live exploits inside an egress: deny Firecracker microVM.</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div class="bench-card">
+                <div class="section-mini-head">
+                  <span class="b3-label">Throughput &amp; latency benchmark</span>
+                  <span id="bench-speedup-pill" class="b3-pill" data-tone="quiet">--</span>
+                </div>
+                <div id="bench-content" class="bench-content">
+                  <p class="empty-inline">Benchmark runs in an isolated microVM against the unpatched baseline.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab 4: Why B3IQ Unified Stack Comparison -->
+          <div id="panel-why" class="insp-pane" role="tabpanel" hidden>
+            <div class="why-header">
+              <div>
+                <div class="why-scale" id="why-scale-label">Active Team · 1,000 swarm runs/mo · 4 developers</div>
+                <div class="why-sub" id="why-methodology">Same Qwen 3.5 9B FP8 token rates across all stacks.</div>
+              </div>
+              <span class="b3-pill" data-tone="brand">1 b3iq.yaml · 0 external keys</span>
+            </div>
+            <div id="why-grid" class="why-grid"></div>
+            <p id="why-caveat" class="b3-footnote"></p>
+          </div>
+        </div>
+      </section>
+
+      <!-- SQLite Persisted Swarm History -->
+      <section id="history-section" class="b3-card history-card" data-kind="box" aria-labelledby="history-heading">
+        <div class="b3-panel-head">
+          <div class="panel-head-title">
+            <h2 id="history-heading" class="b3-heading">Replay history</h2>
+            <span id="history-stats-sub" class="panel-head-sub tabular-nums">Persisted in /data/swarm.db</span>
+          </div>
+          <button type="button" id="btn-refresh-history" class="b3-btn b3-btn-raised" data-size="sm">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M13 8a5 5 0 1 1-1.35-3.43M13 3v2.75h-2.75" />
+            </svg>
+            <span>Refresh</span>
+          </button>
+        </div>
+
+        <div class="b3-card-body history-body">
+          <div class="table-wrapper" tabindex="0" role="region" aria-label="Persisted swarm runs">
+            <table class="b3-table history-table">
+              <thead>
+                <tr>
+                  <th scope="col">Mission</th>
+                  <th scope="col">Mode</th>
+                  <th scope="col">Fork</th>
+                  <th scope="col">Verification</th>
+                  <th scope="col">Speed / Ops</th>
+                  <th scope="col">Cost</th>
+                  <th scope="col">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="history-tbody">
+                <tr>
+                  <td colspan="7" class="empty-cell">No swarms recorded yet. Launch a swarm above to populate SQLite replay history.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Native Modal Dialog for Firecracker Server-Timing Breakdown -->
+    <dialog id="timing-dialog" class="swarm-dialog" closedby="any" aria-labelledby="timing-dialog-title">
+      <div class="dialog-shell">
+        <div class="dialog-header">
+          <div>
+            <div class="b3-label">Firecracker copy-on-write telemetry</div>
+            <h2 id="timing-dialog-title" class="b3-heading">Fork Server-Timing</h2>
+          </div>
+          <form method="dialog">
+            <button type="submit" value="close" class="b3-btn b3-btn-raised" data-size="sm" autofocus>Close</button>
+          </form>
+        </div>
+        <div id="timing-dialog-body" class="dialog-body"></div>
+      </div>
+    </dialog>
+
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

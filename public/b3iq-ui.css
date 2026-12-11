@@ -1,0 +1,929 @@
+/* ============================================================================
+   B3IQ App UI Kit v4 (Minimalist Linear/Figma Dashboard Parity)
+   Faithfully mirrors b3-fun/b3iq frontend-platform + strict v4 control rhythm:
+     - Unified control heights: 32px (topbar/toolbar) & 36px (hero action bar)
+     - Concentric border radii: 12px card -> 8px panel/control -> 5px inner tab
+     - Unboxed inline live status (.b3-status-inline) + 1px divider (.b3-vdiv)
+     - Zero transition: all, scale(0.96) press feedback, tabular-nums on KPIs
+   ============================================================================ */
+
+/* Self-hosted Manrope (omitting '<' and '>' U+003C/U+003E just like B3IQ's "Manrope App") */
+@font-face {
+  font-family: "Manrope App";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 800;
+  src: url("./manrope.woff2") format("woff2-variations");
+  unicode-range: U+0000-003B, U+003D, U+003F-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Geist Mono";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 300 700;
+  src: url("./geist-mono.woff2") format("woff2-variations");
+}
+
+:root {
+  color-scheme: light;
+
+  /* ── Figma App Design Zinc Scale (never invent extra greys) ─────────────── */
+  --app-gray-50: #fafafa;
+  --app-gray-100: #f4f4f5;
+  --app-gray-150: #ececee;
+  --app-gray-200: #e4e4e7;
+  --app-gray-300: #d4d4d8;
+  --app-gray-400: #a1a1aa;
+  --app-gray-500: #71717a;
+  --app-gray-700: #3f3f46;
+  --app-gray-800: #27272a;
+  --app-gray-850: #202023;
+
+  /* ── Semantic Surfaces & Three Text Tones Only ──────────────────────────── */
+  --app-pbg: #ffffff;
+  --app-sbg: var(--app-gray-50);
+  --app-tbg: var(--app-gray-100);
+  --app-tbg-hover: var(--app-gray-150);
+  --app-alpha-gray: rgb(10 10 10 / 0.055);
+  --app-hover: rgb(63 63 70 / 0.035);
+  --app-selected: rgb(63 63 70 / 0.05);
+  --app-nav-selected: rgb(63 63 70 / 0.10);
+  --app-pborder: rgb(12 10 9 / 0.12);
+  --app-sborder: rgb(12 10 9 / 0.07);
+  --app-ptext: var(--app-gray-700);
+  --app-stext: var(--app-gray-500);
+  --app-ttext: var(--app-gray-400);
+  --app-alpha-black-05: rgb(9 9 11 / 0.05);
+  --app-alpha-black-10: rgb(9 9 11 / 0.10);
+  --app-raised-bg: var(--app-pbg);
+  --app-raised: 0 0 0 1px var(--app-sborder), 0 1px 2px rgb(32 32 35 / 0.08);
+  --app-track: var(--app-alpha-black-05);
+
+  /* ── v3 App Overrides (aligned to app-refresh.css: ink IS #3f3f46 pText) ─ */
+  --hp4-bg: var(--app-tbg);
+  --hp4-surface: var(--app-sbg);
+  --hp4-surface-2: var(--app-tbg-hover);
+  --hp4-surface-3: var(--app-gray-200);
+  --hp4-ink: var(--app-ptext);
+  --hp4-ink-2: var(--app-stext);
+  --hp4-ink-3: var(--app-stext);
+  --hp4-line: var(--app-gray-200);
+  --hp4-line-strong: var(--app-gray-300);
+  --hp4-data-mass: rgb(63 63 70 / 0.80);
+
+  /* ── Brand Scale (Brand/500 signal, Brand/600 primary button fill) ──────── */
+  --hp4-brand-50: #e8f3ff;
+  --hp4-brand-100: #d5ebff;
+  --hp4-brand-200: #b3d6ff;
+  --hp4-brand-300: #86baff;
+  --hp4-brand-400: #5693ff;
+  --hp4-brand-500: #306aff;
+  --hp4-brand-600: #0c3eff;
+  --hp4-brand-700: #0030ff;
+  --hp4-brand-800: #052ecd;
+  --hp4-accent: var(--hp4-brand-500);
+  --hp4-accent-strong: var(--hp4-brand-600);
+  --hp4-accent-soft: var(--hp4-brand-50);
+  --hp4-accent-ink: #ffffff;
+  --hp4-accent-text: var(--hp4-brand-600);
+
+  /* ── Status Scales (accessible contrast in light & dark) ────────────────── */
+  --hp4-green-300: #6ceca3;
+  --hp4-live: #00c85a;
+  --hp4-live-soft: rgb(137 242 182 / 0.28);
+  --hp4-live-line: var(--hp4-green-300);
+  --hp4-live-text: #006f31;
+
+  --hp4-yellow-300: #ffd666;
+  --hp4-warm: #ffb800;
+  --hp4-warm-soft: rgb(255 222 128 / 0.30);
+  --hp4-warm-line: var(--hp4-yellow-300);
+  --hp4-warm-text: #805400;
+
+  --hp4-red-300: #ff9aa6;
+  --hp4-red-500: #ff354c;
+  --hp4-red-600: #e51f3c;
+  --hp4-danger: #bd1530;
+  --hp4-danger-soft: rgb(255 177 186 / 0.30);
+  --hp4-danger-line: var(--hp4-red-300);
+
+  /* ── Elevations (outside 1px ring + layered soft drops) ─────────────────── */
+  --hp4-elevation-xs: 0 1px 2px rgb(12 10 9 / 0.05), inset 0 1px 0 rgb(255 255 255 / 0.15);
+  --hp4-elevation-sm: 0 8px 4px -3px rgb(12 10 9 / 0.01), 0 4px 4px -2px rgb(12 10 9 / 0.02), 0 2px 2px -1px rgb(12 10 9 / 0.04), 0 1px 2px -0.5px rgb(12 10 9 / 0.05), inset 0 1px 0 rgb(255 255 255 / 0.15);
+  --hp4-elevation-lg: 0 19px 8px -3px rgb(12 10 9 / 0.01), 0 11px 6px -2px rgb(12 10 9 / 0.02), 0 5px 5px -1px rgb(12 10 9 / 0.03), 0 1px 3px rgb(12 10 9 / 0.04);
+  --ov-card: var(--app-pbg);
+  --ov-panel: var(--app-sbg);
+  --ov-inset: var(--app-sbg);
+  --ov-well: var(--app-tbg-hover);
+  --ov-card-shadow: 0 0 0 1px var(--app-sborder), var(--hp4-elevation-sm);
+  --ov-panel-ring: 0 0 0 1px var(--app-sborder);
+
+  /* ── Typography & Motion ────────────────────────────────────────────────── */
+  --b3-font-sans: "Manrope App", -apple-system, BlinkMacSystemFont, "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+  --b3-font-mono: "Geist Mono", ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
+  --app-title: 26px;
+  --app-title-track: -0.028em;
+  --app-heading: 16px;
+  --app-kpi: 26px;
+  --app-control-radius: 8px;
+  --b3-ctrl-h-xs: 28px;
+  --b3-ctrl-h-sm: 32px;
+  --b3-ctrl-h: 36px;
+  --b3-ctrl-radius: 8px;
+  --b3-ctrl-inner-radius: 5px;
+  --hp4-ease: cubic-bezier(0.23, 1, 0.32, 1);
+  --hp4-duration-press: 120ms;
+  --hp4-duration-hover: 160ms;
+
+  /* ── Compatibility Aliases for Existing App Stylesheets ─────────────────── */
+  --font-sans: var(--b3-font-sans);
+  --font-display: var(--b3-font-sans);
+  --font-mono: var(--b3-font-mono);
+  --bg: var(--app-tbg);
+  --bg-page: var(--app-tbg);
+  --bg-canvas: var(--app-tbg);
+  --bg-rail: var(--app-tbg);
+  --bg-sidebar: var(--app-tbg);
+  --bg-surface: var(--app-pbg);
+  --bg-card: var(--app-pbg);
+  --bg-panel: var(--app-pbg);
+  --bg-elevated: var(--app-sbg);
+  --bg-subtle: var(--app-sbg);
+  --bg-muted: var(--app-tbg-hover);
+  --bg-inset: var(--app-sbg);
+  --bg-input: var(--app-alpha-gray);
+  --surface: var(--app-pbg);
+  --surface-2: var(--app-sbg);
+  --surface-subtle: var(--app-sbg);
+  --surface-raised: var(--app-pbg);
+  --surface-sunken: var(--app-tbg-hover);
+  --ink: var(--app-ptext);
+  --ink-primary: var(--app-ptext);
+  --ink-secondary: var(--app-ptext);
+  --ink-muted: var(--app-stext);
+  --ink-faint: var(--app-ttext);
+  --text: var(--app-ptext);
+  --text-primary: var(--app-ptext);
+  --text-secondary: var(--app-stext);
+  --text-muted: var(--app-stext);
+  --text-subtle: var(--app-stext);
+  --text-faint: var(--app-ttext);
+  --border: var(--app-gray-200);
+  --border-subtle: var(--app-sborder);
+  --border-strong: var(--app-pborder);
+  --line: var(--app-gray-200);
+  --accent: var(--hp4-brand-600);
+  --accent-hover: var(--hp4-brand-500);
+  --accent-soft: var(--hp4-accent-soft);
+  --b3-blue: var(--hp4-brand-600);
+  --b3-blue-hover: var(--hp4-brand-500);
+  --b3-blue-soft: var(--hp4-accent-soft);
+  --b3-navy: var(--app-ptext);
+  --success: var(--hp4-live-text);
+  --status-pass: var(--hp4-live-text);
+  --status-warn: var(--hp4-warm-text);
+  --status-fail: var(--hp4-danger);
+  --danger: var(--hp4-danger);
+  --shadow-sm: var(--ov-card-shadow);
+  --shadow-card: var(--ov-card-shadow);
+  --shadow-module: var(--ov-card-shadow);
+  --radius-outer: 12px;
+  --radius-card: 12px;
+  --radius-inner: 8px;
+}
+
+/* ── Official B3IQ Dark Zinc Theme (matches app-refresh.css dark tokens) ──── */
+:root[data-theme="dark"],
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --app-gray-50: #1b1c20;
+  --app-gray-100: #0b0c0e;
+  --app-gray-150: #1f2024;
+  --app-gray-200: #26272b;
+  --app-gray-300: #34353a;
+  --app-gray-400: #86878d;
+  --app-gray-500: #a2a6ae;
+  --app-gray-700: #eeeef0;
+  --app-gray-800: #eeeef0;
+  --app-gray-850: #eeeef0;
+
+  --app-pbg: #232428;
+  --app-sbg: #1b1c20;
+  --app-tbg: #0b0c0e;
+  --app-tbg-hover: #1f2024;
+  --app-alpha-gray: rgb(255 255 255 / 0.06);
+  --app-hover: rgb(238 238 240 / 0.05);
+  --app-selected: rgb(238 238 240 / 0.08);
+  --app-nav-selected: rgb(238 238 240 / 0.11);
+  --app-pborder: rgb(255 255 255 / 0.12);
+  --app-sborder: rgb(255 255 255 / 0.08);
+  --app-ptext: #eeeef0;
+  --app-stext: #a2a6ae;
+  --app-ttext: #86878d;
+  --app-alpha-black-05: rgb(255 255 255 / 0.06);
+  --app-alpha-black-10: rgb(0 0 0 / 0.35);
+  --app-raised-bg: #232428;
+  --app-raised: 0 0 0 1px #34353a, inset 0 1px 0 rgb(255 255 255 / 0.05), 0 1px 2px rgb(0 0 0 / 0.45);
+  --app-track: rgb(255 255 255 / 0.05);
+
+  --hp4-bg: #0b0c0e;
+  --hp4-surface: #141518;
+  --hp4-surface-2: #1b1c20;
+  --hp4-surface-3: #232428;
+  --hp4-ink: #eeeef0;
+  --hp4-ink-2: #a2a6ae;
+  --hp4-ink-3: #86878d;
+  --hp4-line: #26272b;
+  --hp4-line-strong: #34353a;
+  --hp4-data-mass: rgb(212 212 216 / 0.80);
+
+  --hp4-accent: #306aff;
+  --hp4-accent-strong: #0c3eff;
+  --hp4-accent-soft: rgb(48 106 255 / 0.16);
+  --hp4-accent-text: #5693ff;
+  --hp4-live-text: #4ade80;
+  --hp4-live-soft: rgb(0 200 90 / 0.16);
+  --hp4-live-line: rgb(0 200 90 / 0.35);
+  --hp4-warm-text: #fcd34d;
+  --hp4-warm-soft: rgb(255 184 0 / 0.16);
+  --hp4-warm-line: rgb(255 184 0 / 0.35);
+  --hp4-danger: #ff5c6e;
+  --hp4-danger-soft: rgb(255 53 76 / 0.16);
+  --hp4-danger-line: rgb(255 53 76 / 0.35);
+
+  --ov-card: #232428;
+  --ov-panel: #1b1c20;
+  --ov-inset: rgb(238 238 240 / 0.025);
+  --ov-well: rgb(238 238 240 / 0.04);
+  --ov-card-shadow: 0 0 0 1px rgb(255 255 255 / 0.08), 0 1px 2px rgb(0 0 0 / 0.45);
+  --ov-panel-ring: 0 0 0 1px rgb(255 255 255 / 0.07);
+  --bg-input: rgb(255 255 255 / 0.05);
+  --hp4-elevation-xs: 0 1px 2px rgb(0 0 0 / 0.40), inset 0 1px 0 rgb(255 255 255 / 0.05);
+  --hp4-elevation-sm: 0 1px 2px rgb(0 0 0 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.04);
+}
+
+/* ── Global Typography, Reset & Motion Safety ─────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--app-tbg);
+  color: var(--app-ptext);
+  font-family: var(--b3-font-sans);
+  font-size: 14px;
+  line-height: 1.48;
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0, "calt" 0;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+h1, h2, h3, h4, .b3-title, .b3-heading {
+  font-family: var(--b3-font-sans);
+  color: var(--app-ptext);
+  text-wrap: balance;
+}
+p, .b3-lead, .b3-body {
+  text-wrap: pretty;
+}
+
+/* CRITICAL: .tabular-nums keeps Manrope; ONLY code/mono uses Geist Mono */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+code, pre, kbd, .mono {
+  font-family: var(--b3-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--app-ptext);
+}
+
+/* ── B3IQ v3 Typography Helpers ───────────────────────────────────────────── */
+.b3-title {
+  margin: 0;
+  font-size: var(--app-title);
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: var(--app-title-track);
+  color: var(--app-ptext);
+}
+.b3-heading {
+  margin: 0;
+  font-size: var(--app-heading);
+  font-weight: 700;
+  line-height: 22px;
+  letter-spacing: -0.018em;
+  color: var(--app-ptext);
+}
+.b3-label {
+  font-family: var(--b3-font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--app-stext);
+}
+.b3-group-label {
+  font-family: var(--b3-font-sans);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  color: var(--app-ttext);
+}
+.b3-kpi {
+  margin: 0;
+  font-family: var(--b3-font-sans);
+  font-size: var(--app-kpi);
+  font-weight: 600;
+  line-height: 32px;
+  letter-spacing: -0.032em;
+  color: var(--app-ptext);
+  font-variant-numeric: tabular-nums;
+}
+.b3-footnote {
+  margin: 8px 2px 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--app-stext);
+}
+
+/* ── B3IQ v3 Surfaces: OvCard, OvPanelHead, Unified Figure Strip, OvWell ──── */
+.b3-card {
+  position: relative;
+  min-width: 0;
+  background: var(--ov-card);
+  border-radius: 12px;
+  border: 0;
+  box-shadow: var(--ov-card-shadow);
+}
+.b3-card[data-kind="tile"] {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+}
+.b3-card[data-kind="box"] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  padding: 4px;
+}
+.b3-card-body {
+  padding: 12px 14px 14px;
+}
+
+/* OvPanelHead: #fafafa recessed head strip with concentric radius (12 - 4 = 8) */
+.b3-card-head,
+.b3-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  background: var(--ov-panel);
+  border-radius: 8px;
+  border: 0;
+  box-shadow: var(--ov-panel-ring);
+}
+.b3-icon-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  background: var(--app-gray-200);
+  color: var(--app-ptext);
+  flex-shrink: 0;
+}
+
+/* Unified Figure Strip (exact .ov-tiles[data-strip]: ONE white card + 1px hairline dividers) */
+.b3-strip {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 1px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--app-sborder);
+  box-shadow: var(--ov-card-shadow);
+}
+.b3-strip > * {
+  background: var(--ov-card);
+  padding: 15px 18px;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  min-width: 0;
+}
+
+/* Dashed Empty / Error Well (OvWell) */
+.b3-well {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 28px 20px;
+  text-align: center;
+  border-radius: 12px;
+  background: var(--ov-well);
+  border: 1px dashed var(--app-pborder);
+  color: var(--app-stext);
+}
+.b3-card .b3-well {
+  background: var(--ov-inset);
+  border-radius: 8px;
+}
+
+/* ── Seamless Sidebar & Flat 10% Ink Nav Selection (palette.md:124) ───────── */
+.b3-nav-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--app-stext);
+  font-family: var(--b3-font-sans);
+  font-size: 13.5px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--hp4-duration-hover) ease, color var(--hp4-duration-hover) ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .b3-nav-item:hover {
+    background: var(--app-hover);
+    color: var(--app-ptext);
+  }
+}
+.b3-nav-item.active,
+.b3-nav-item[aria-current="page"],
+.b3-nav-item[aria-selected="true"] {
+  background: var(--app-nav-selected);
+  color: var(--app-ptext);
+  font-weight: 600;
+  border: 0;
+  box-shadow: none;
+}
+
+/* ── Buttons (B3IQ v4 strict height/radius/shadow rhythm) ─────────────────── */
+.b3-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: var(--b3-ctrl-h);
+  min-height: var(--b3-ctrl-h);
+  padding: 0 13px;
+  border: 0;
+  border-radius: var(--b3-ctrl-radius);
+  font-family: var(--b3-font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  cursor: pointer;
+  text-decoration: none;
+  transition:
+    transform var(--hp4-duration-press) var(--hp4-ease),
+    background-color var(--hp4-duration-hover) ease,
+    box-shadow var(--hp4-duration-hover) ease,
+    color var(--hp4-duration-hover) ease;
+}
+.b3-btn > svg { width: 14px; height: 14px; flex-shrink: 0; }
+.b3-btn:active:not(:disabled) { transform: scale(0.96); }
+.b3-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.b3-btn:focus-visible { outline: 2px solid var(--hp4-accent); outline-offset: 2px; }
+
+.b3-btn[data-size="xs"] { height: var(--b3-ctrl-h-xs); min-height: var(--b3-ctrl-h-xs); padding: 0 9px; font-size: 12px; border-radius: 6px; }
+.b3-btn[data-size="sm"] { height: var(--b3-ctrl-h-sm); min-height: var(--b3-ctrl-h-sm); padding: 0 11px; font-size: 12.5px; border-radius: var(--b3-ctrl-radius); }
+.b3-btn[data-icon] { padding: 0; width: var(--b3-ctrl-h); min-width: var(--b3-ctrl-h); }
+.b3-btn[data-icon][data-size="sm"] { width: var(--b3-ctrl-h-sm); min-width: var(--b3-ctrl-h-sm); }
+.b3-btn[data-icon][data-size="xs"] { width: var(--b3-ctrl-h-xs); min-width: var(--b3-ctrl-h-xs); }
+
+.b3-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--app-alpha-black-05);
+  color: var(--app-stext);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Unified Topbar, Unboxed Status Indicator & Vertical Divider ──────────── */
+.b3-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 52px;
+  padding: 0 20px;
+}
+.b3-topbar-left,
+.b3-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+/* Non-interactive status readout: unboxed so it NEVER clashes with 32px buttons */
+.b3-status-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--b3-ctrl-h-sm);
+  padding: 0 2px;
+  font-family: var(--b3-font-sans);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--app-stext);
+  white-space: nowrap;
+  user-select: none;
+}
+.b3-status-inline[data-tone="live"] .b3-live-dot {
+  background: var(--hp4-live);
+  box-shadow: 0 0 0 3px var(--hp4-live-soft);
+}
+.b3-status-inline[data-tone="warning"] .b3-live-dot {
+  background: var(--hp4-warm);
+  box-shadow: 0 0 0 3px var(--hp4-warm-soft);
+}
+.b3-status-inline[data-tone="error"] .b3-live-dot {
+  background: var(--hp4-red-500);
+  box-shadow: 0 0 0 3px var(--hp4-danger-soft);
+}
+.b3-vdiv {
+  width: 1px;
+  height: 16px;
+  background: var(--app-pborder);
+  flex-shrink: 0;
+}
+
+/* Compact native <details> dropdown menu for secondary actions (Export, JSON, etc.) */
+.b3-menu {
+  position: relative;
+  display: inline-flex;
+}
+.b3-menu > summary {
+  list-style: none;
+}
+.b3-menu > summary::-webkit-details-marker {
+  display: none;
+}
+.b3-menu-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 60;
+  min-width: 164px;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--app-pbg);
+  box-shadow: 0 0 0 1px var(--app-pborder), var(--hp4-elevation-lg);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.b3-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 30px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--app-ptext);
+  font-family: var(--b3-font-sans);
+  font-size: 12.5px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background-color 140ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  .b3-menu-item:hover { background: var(--app-hover); }
+}
+.b3-menu-item[data-tone="danger"] { color: var(--hp4-danger); }
+.b3-menu-item > svg { width: 13px; height: 13px; color: var(--app-stext); flex-shrink: 0; }
+.b3-menu-item[data-tone="danger"] > svg { color: var(--hp4-danger); }
+
+/* Crisp 1px image/media outline for screenshots and video frames */
+.b3-media-frame {
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 0 0 1px var(--app-sborder);
+}
+
+/* Primary: Brand/600 #0c3eff at rest, lifts to Brand/500 #306aff on hover */
+.b3-btn-brand {
+  background: var(--hp4-brand-600);
+  color: #ffffff;
+  box-shadow: var(--hp4-elevation-xs), inset 0 1px 0 rgb(255 255 255 / 0.18);
+}
+@media (hover: hover) and (pointer: fine) {
+  .b3-btn-brand:hover:not(:disabled) { background: var(--hp4-brand-500); }
+}
+
+/* Secondary: white raised with outside hairline ring + elevation-xs */
+.b3-btn-raised {
+  background: var(--app-raised-bg);
+  color: var(--app-ptext);
+  box-shadow: 0 0 0 1px var(--app-sborder), var(--hp4-elevation-xs);
+}
+@media (hover: hover) and (pointer: fine) {
+  .b3-btn-raised:hover:not(:disabled) { background: var(--app-sbg); }
+}
+
+/* Quiet chip button (5% alpha, for modal cancel / secondary chips) */
+.b3-btn-quiet {
+  background: var(--app-alpha-black-05);
+  color: var(--app-ptext);
+  box-shadow: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .b3-btn-quiet:hover:not(:disabled) { background: var(--app-alpha-black-10); }
+}
+
+.b3-btn-ghost {
+  background: transparent;
+  color: var(--app-stext);
+  box-shadow: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .b3-btn-ghost:hover:not(:disabled) {
+    background: var(--app-hover);
+    color: var(--app-ptext);
+  }
+}
+
+.b3-btn-danger-quiet {
+  background: var(--app-alpha-black-05);
+  color: var(--hp4-danger);
+}
+@media (hover: hover) and (pointer: fine) {
+  .b3-btn-danger-quiet:hover:not(:disabled) { background: var(--hp4-danger-soft); }
+}
+
+/* ── Segmented Controls & Tabs (exact 32px / 36px concentric radius rhythm) ─ */
+.b3-seg,
+.b3-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: var(--b3-ctrl-h-sm);
+  padding: 3px;
+  border-radius: var(--b3-ctrl-radius);
+  background: var(--app-track);
+}
+.b3-seg[data-size="lg"],
+.b3-tabs[data-size="lg"] {
+  height: var(--b3-ctrl-h);
+}
+.b3-seg > button,
+.b3-tabs > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 100%;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--b3-ctrl-inner-radius);
+  background: transparent;
+  color: var(--app-stext);
+  font-family: var(--b3-font-sans);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--hp4-duration-hover) ease, color var(--hp4-duration-hover) ease, box-shadow var(--hp4-duration-hover) ease;
+}
+.b3-seg > button.active,
+.b3-seg > button[aria-selected="true"],
+.b3-seg > button[aria-pressed="true"],
+.b3-tabs > button.active,
+.b3-tabs > button[aria-selected="true"] {
+  background: var(--app-raised-bg);
+  color: var(--app-ptext);
+  font-weight: 600;
+  box-shadow: var(--app-raised);
+}
+@media (forced-colors: active) {
+  .b3-tabs > button[aria-selected="true"] {
+    outline: 2px solid Highlight;
+  }
+}
+
+/* ── 22px Status Pills (Light & Dark parity — dot ONLY for live connections) ─ */
+.b3-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 2px 8px;
+  border-radius: 5px;
+  font-family: var(--b3-font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+  white-space: nowrap;
+  width: fit-content;
+  color: var(--app-stext);
+  background: linear-gradient(180deg, rgb(228 228 231 / 0.30), rgb(212 212 216 / 0.30)), var(--app-pbg);
+  box-shadow: inset 0 0 0 1px var(--app-pborder), inset 0 1px 0 rgb(255 255 255 / 0.15);
+}
+.b3-pill > svg { width: 12px; height: 12px; flex-shrink: 0; }
+.b3-pill[data-tone="quiet"] {
+  background: var(--app-sbg);
+  box-shadow: inset 0 0 0 1px var(--app-sborder);
+}
+.b3-pill[data-tone="brand"] {
+  color: var(--hp4-accent-text);
+  background: linear-gradient(180deg, rgb(179 214 255 / 0.28), rgb(134 186 255 / 0.28)), var(--app-pbg);
+  box-shadow: inset 0 0 0 1px var(--hp4-brand-300);
+}
+.b3-pill[data-tone="success"] {
+  color: var(--hp4-live-text);
+  background: linear-gradient(180deg, rgb(166 247 200 / 0.28), rgb(108 236 163 / 0.28)), var(--app-pbg);
+  box-shadow: inset 0 0 0 1px var(--hp4-live-line);
+}
+.b3-pill[data-tone="warning"] {
+  color: var(--hp4-warm-text);
+  background: linear-gradient(180deg, rgb(255 229 153 / 0.30), rgb(255 214 102 / 0.30)), var(--app-pbg);
+  box-shadow: inset 0 0 0 1px var(--hp4-warm-line);
+}
+.b3-pill[data-tone="error"] {
+  color: var(--hp4-danger);
+  background: linear-gradient(180deg, rgb(255 199 206 / 0.28), rgb(255 154 166 / 0.28)), var(--app-pbg);
+  box-shadow: inset 0 0 0 1px var(--hp4-danger-line);
+}
+
+:root[data-theme="dark"] .b3-pill,
+[data-theme="dark"] .b3-pill {
+  background: #202023;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12);
+}
+:root[data-theme="dark"] .b3-pill[data-tone="brand"],
+[data-theme="dark"] .b3-pill[data-tone="brand"] {
+  background: rgb(48 106 255 / 0.18);
+  box-shadow: inset 0 0 0 1px rgb(86 147 255 / 0.35);
+}
+:root[data-theme="dark"] .b3-pill[data-tone="success"],
+[data-theme="dark"] .b3-pill[data-tone="success"] {
+  background: var(--hp4-live-soft);
+  box-shadow: inset 0 0 0 1px var(--hp4-live-line);
+}
+:root[data-theme="dark"] .b3-pill[data-tone="warning"],
+[data-theme="dark"] .b3-pill[data-tone="warning"] {
+  background: var(--hp4-warm-soft);
+  box-shadow: inset 0 0 0 1px var(--hp4-warm-line);
+}
+:root[data-theme="dark"] .b3-pill[data-tone="error"],
+[data-theme="dark"] .b3-pill[data-tone="error"] {
+  background: var(--hp4-danger-soft);
+  box-shadow: inset 0 0 0 1px var(--hp4-danger-line);
+}
+
+.b3-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--hp4-live);
+  box-shadow: 0 0 0 2px var(--hp4-live-soft);
+  flex-shrink: 0;
+}
+
+/* ── Debossed Sunken Input & Matched Controls ─────────────────────────────── */
+.b3-input, input[type="text"], input[type="url"], input[type="search"], textarea, select {
+  font-family: var(--b3-font-sans);
+}
+.b3-input,
+.b3-select {
+  height: var(--b3-ctrl-h);
+  border-radius: var(--b3-ctrl-radius);
+  font-size: 13px;
+  line-height: 1;
+}
+.b3-input[data-size="sm"],
+.b3-select[data-size="sm"] {
+  height: var(--b3-ctrl-h-sm);
+  font-size: 12.5px;
+}
+.b3-sunken {
+  background: var(--app-alpha-gray);
+  border: 0;
+  box-shadow:
+    inset 0 1px 0 var(--app-alpha-black-10),
+    0 1px 0 rgb(255 255 255 / 0.85),
+    0 0 0 1px var(--app-sborder);
+  border-radius: var(--app-control-radius);
+  color: var(--app-ptext);
+  transition: box-shadow 160ms ease, background-color 160ms ease;
+}
+:root[data-theme="dark"] .b3-sunken,
+[data-theme="dark"] .b3-sunken {
+  box-shadow:
+    inset 0 1px 0 rgb(0 0 0 / 0.45),
+    0 0 0 1px rgb(255 255 255 / 0.09);
+}
+.b3-sunken:focus {
+  outline: none;
+  box-shadow:
+    inset 0 1px 0 var(--app-alpha-black-10),
+    0 0 0 1px var(--hp4-accent),
+    0 0 0 3px rgb(48 106 255 / 0.16);
+}
+
+/* ── B3IQ v3 Alerts Rows & Tables (hairlines between only, none under last) ── */
+.b3-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.b3-rows > li + li {
+  border-top: 1px solid var(--app-sborder);
+}
+.b3-rows > li:last-child {
+  padding-bottom: 0;
+}
+.b3-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.b3-table thead th {
+  font-family: var(--b3-font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--app-stext);
+  text-transform: none;
+  letter-spacing: 0;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--app-sborder);
+  text-align: left;
+}
+.b3-table tbody td {
+  padding: 10px;
+  border-bottom: 1px solid var(--app-sborder);
+  color: var(--app-ptext);
+}
+.b3-table tbody tr:last-child > :is(th, td) {
+  border-bottom: 0;
+  padding-bottom: 4px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .b3-table tbody tr:hover td {
+    background: var(--app-hover);
+  }
+}
+
+/* ── Shared Official B3 Brand Mark ────────────────────────────────────────── */
+.b3-brand-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  background: var(--hp4-brand-600);
+  color: #ffffff;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.22), 0 1px 2px rgb(12 62 255 / 0.25);
+  flex-shrink: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

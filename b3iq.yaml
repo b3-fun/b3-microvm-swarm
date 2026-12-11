@@ -1,0 +1,76 @@
+version: 1
+name: microvm-swarm
+description: Live Firecracker microVM agent swarm with COW forking, egress-deny red-teaming, zero-key inference, and SQLite replay.
+
+infer:
+  models:
+    - id: b3os/default
+      kind: chat
+
+sandboxes:
+  - name: swarm
+    template: code-interpreter
+    vcpu: 1
+    memory_mib: 512
+
+volumes:
+  swarmdata:
+    size_gib: 1
+    description: SQLite swarm replay history, agent telemetry, exploit logs, and verified diffs
+
+services:
+  - name: swarm
+    description: Swarm OS Mission Control UI, live SSE topology stream, and Firecracker agent swarm orchestrator.
+    build:
+      template: base
+      lockfiles: [package.json, package-lock.json]
+      install: npm ci --omit=dev --no-audit --no-fund
+      egress:
+        mode: allowlist
+        allow: [registry.npmjs.org]
+    command: [node, src/server.ts]
+    mounts:
+      - volume: swarmdata
+        path: /data
+    env:
+      DATA_DIR: /data
+      B3IQ_MODEL: b3os/default
+      SANDBOX_VCPU: "1"
+      SANDBOX_MEMORY_MIB: "512"
+      PORT: "8000"
+    ports:
+      - port: 8000
+        access: public
+    readiness:
+      http:
+        port: 8000
+        path: /healthz
+      timeout_s: 120
+    vcpu: 1
+    memory_mib: 512
+    uses:
+      - model/b3os/default
+      - sandbox/swarm
+    grant:
+      spend_cap_usd: 25
+    egress:
+      mode: deny
+    restart: on-failure
+    drain_s: 30
+
+evals:
+  - name: swarm-smoke
+    description: Verifies mission presets, diff engine, concurrency fallback, Server-Timing parsing, and Swarm API contract.
+    service: swarm
+    cases: evals/cases.jsonl
+    call:
+      port: 8000
+      method: POST
+      path: /api/eval
+    scorers:
+      - name: eval-ok
+        field: $.ok
+        equals: true
+      - name: expected-summary
+        field: $.summary
+        contains: $.expected.contains
