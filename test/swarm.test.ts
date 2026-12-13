@@ -313,7 +313,7 @@ test("SQLite markInterruptedSwarms recovers crashed runs cleanly", () => {
     title: "Interrupted",
     prompt: "test",
     vm_count: 4,
-    model: "b3os/default",
+    model: "b3iq/default",
     status: "running",
     execution_mode: "cow_fork",
     fallback_reason: null,

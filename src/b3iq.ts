@@ -117,7 +117,7 @@ export function parseServerTiming(header: string | null): ServerTimingPhase[] {
 
 /**
  * Estimates real metered USD cost on B3IQ:
- * - Co-located inference (`b3os/default`, Qwen 3.5 9B FP8): $0.10 / 1M input, $0.30 / 1M output
+ * - Co-located inference (`b3iq/default`, Qwen 3.5 9B FP8): $0.10 / 1M input, $0.30 / 1M output
  * - Firecracker microVM compute (1 vCPU / 512 MiB): ~$0.000015 / active VM-second
  */
 export function estimateSwarmCostUsd(params: {

@@ -35,7 +35,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, argv: string[] 
     rawKey === "changeme";
   const b3iqApiKey = isPlaceholder ? null : rawKey;
 
-  const model = env.B3IQ_MODEL?.trim() || env.B3OS_MODEL?.trim() || "b3os/default";
+  const model = env.B3IQ_MODEL?.trim() || env.B3OS_MODEL?.trim() || "b3iq/default";
   const demoFlag = argv.includes("--demo") || env.DEMO_MODE === "1" || env.DEMO_MODE === "true";
 
   return {

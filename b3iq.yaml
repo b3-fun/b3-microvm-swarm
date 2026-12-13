@@ -4,7 +4,7 @@ description: Live Firecracker microVM agent swarm with COW forking, egress-deny 
 
 infer:
   models:
-    - id: b3os/default
+    - id: b3iq/default
       kind: chat
 
 sandboxes:
@@ -32,7 +32,7 @@ services:
     command: [node, src/server.ts]
     env:
       DATA_DIR: /tmp/swarm-data
-      B3IQ_MODEL: b3os/default
+      B3IQ_MODEL: b3iq/default
       SANDBOX_VCPU: "1"
       SANDBOX_MEMORY_MIB: "1024"
       PORT: "8000"
@@ -47,7 +47,7 @@ services:
     vcpu: 1
     memory_mib: 512
     uses:
-      - model/b3os/default
+      - model/b3iq/default
       - sandbox/swarm
     grant:
       spend_cap_usd: 25
