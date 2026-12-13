@@ -406,3 +406,15 @@ test("loadConfig model: b3iq/default by default, B3OS_MODEL as the fallback, B3I
   assert.equal(loadConfig({ B3IQ_MODEL: "b3iq/qwen3.5-9b", B3OS_MODEL: "b3os/legacy-model" }, []).model, "b3iq/qwen3.5-9b");
   assert.equal(loadConfig({ B3IQ_MODEL: "   ", B3OS_MODEL: "b3os/legacy-model" }, []).model, "b3os/legacy-model");
 });
+
+test("b3iq.yaml names the config's default model everywhere it names one", () => {
+  const manifest = fs.readFileSync(new URL("../b3iq.yaml", import.meta.url), "utf8");
+  const model = loadConfig({}, []).model;
+  const declared = /^infer:\n\s+models:\n\s+-\s+id:\s*(\S+)/m.exec(manifest)?.[1];
+  const env = [...manifest.matchAll(/^\s+B3IQ_MODEL:\s*(\S+)\s*$/gm)].map((m) => m[1]);
+  const grants = [...manifest.matchAll(/^\s+-\s+model\/(\S+)\s*$/gm)].map((m) => m[1]);
+  assert.equal(declared, model, "infer.models[0].id");
+  assert.ok(env.length > 0, "services[].env.B3IQ_MODEL");
+  assert.ok(grants.length > 0, "services[].uses model/...");
+  assert.deepEqual([...new Set([...env, ...grants])], [model]);
+});
