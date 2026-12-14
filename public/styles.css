@@ -1306,11 +1306,66 @@ button.edge-pill:active {
   }
 }
 
-@media (max-width: 680px) {
-  .brand-subtitle {
-    display: none;
+/* Keep the status on its own line so actions stay reachable at phone widths. */
+@media (max-width: 760px) {
+  .brand-subtitle, .b3-topbar-right > .b3-vdiv { display: none; }
+  .topbar-inner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    gap: 6px;
+    height: auto;
+    padding: 8px 12px;
   }
-  .kpi-strip {
-    grid-template-columns: 1fr;
+  .b3-topbar-right { display: contents; }
+  .b3-topbar-right .b3-btn:not([data-icon]) { padding-inline: 8px; }
+  .b3-status-inline {
+    grid-area: 2 / 1 / 3 / -1;
+    height: auto;
+    line-height: 1.4;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
+  .workspace { padding-inline: 10px; }
+  .kpi-strip > * { padding: 9px 10px; }
+  .kpi-sub { white-space: normal; overflow-wrap: anywhere; }
+  .kpi-tile .b3-kpi { font-size: 20px; }
+  .mission-row { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .preset-bar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .preset-pill {
+    justify-content: center;
+    padding: 4px;
+    white-space: normal;
+    line-height: 1.15;
+    text-align: center;
+    text-wrap: balance;
+  }
+  .mission-launch-group { flex-wrap: wrap; }
+  #btn-launch { flex: 1; }
+  .b3-panel-head, .topo-toolbar { flex-wrap: wrap; gap: 6px; }
+  .topo-toolbar { width: 100%; }
+  #export-menu { margin-left: auto; }
+  .inspector-card .b3-tabs { width: 100%; }
+  .inspector-card .b3-tabs > button { flex: 1; padding-inline: 3px; font-size: 12px; }
+  .panel-head-sub, .inline-alert, .fallback-banner { white-space: normal; overflow-wrap: anywhere; }
+
+  /* Stack the same selectable nodes and timing controls vertically. */
+  .topology-stage { padding: 10px; }
+  .dag-grid { grid-template-columns: minmax(0, 1fr); min-width: 0; }
+  .topology-stage[data-vm-count] .dag-edges { height: 40px; }
+  .dag-svg, .port-dot { display: none; }
+  .dag-edges::before { content: ""; height: 100%; border-left: 1px solid var(--app-pborder); }
+  .topology-stage[data-vm-count] .agent-card { flex-wrap: wrap; height: auto; padding: 9px 10px; gap: 5px; }
+  .agent-title-row { flex-wrap: wrap; gap: 4px; }
+  .agent-right { margin-left: auto; }
+}
+
+@media (max-width: 399px) {
+  .topbar-inner { padding-inline: 9px; }
+  .brand { gap: 6px; }
+  #btn-history-jump svg, #btn-compare-jump svg { display: none; }
+  #vm-count-seg > button, #btn-launch { padding-inline: 8px; }
+}
+
+@media (max-width: 359px) {
+  #history-count { display: none; }
 }
