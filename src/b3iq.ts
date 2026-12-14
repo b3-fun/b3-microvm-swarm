@@ -75,6 +75,7 @@ export interface ChatCompletionResult {
   prompt_tokens: number | null;
   completion_tokens: number | null;
   model: string;
+  wire_model?: string;
 }
 
 export interface B3IQClient {
@@ -161,7 +162,7 @@ export class HttpB3IQClient implements B3IQClient {
     return signal ? AbortSignal.any([signal, timeout]) : timeout;
   }
 
-  async #parseError(res: Response): Promise<B3IQError> {
+  async #parseError(res: Response, requireCode = false): Promise<B3IQError> {
     const text = await res.text().catch(() => "");
     let code = `http_${res.status}`;
     let detail = res.statusText || "request failed";
@@ -172,7 +173,8 @@ export class HttpB3IQClient implements B3IQClient {
           ? (parsed.error as Record<string, unknown>)
           : parsed;
       if (typeof errObj.code === "string" && errObj.code) code = errObj.code;
-      else if (typeof errObj.type === "string" && errObj.type) code = errObj.type;
+      else if (typeof parsed.code === "string" && parsed.code) code = parsed.code;
+      else if (!requireCode && typeof errObj.type === "string" && errObj.type) code = errObj.type;
       if (typeof errObj.detail === "string" && errObj.detail) detail = errObj.detail;
       else if (typeof errObj.message === "string" && errObj.message) detail = errObj.message;
     } catch {
@@ -423,21 +425,31 @@ export class HttpB3IQClient implements B3IQClient {
 
   async chatCompletion(params: ChatCompletionParams): Promise<ChatCompletionResult> {
     const started = performance.now();
-    const res = await fetch(`${this.baseUrl}/v1/infer/chat/completions`, {
+    const signal = this.#combineSignals(this.inferTimeoutMs, params.signal);
+    const request = (model: string) => fetch(`${this.baseUrl}/v1/infer/chat/completions`, {
       method: "POST",
       headers: this.#headers({ "content-type": "application/json" }, true),
       body: JSON.stringify({
-        model: params.model,
+        model,
         messages: params.messages,
         temperature: params.temperature,
         max_tokens: params.max_tokens ?? 2400,
       }),
-      signal: this.#combineSignals(this.inferTimeoutMs, params.signal),
+      signal,
     });
 
-    if (!res.ok) {
-      throw await this.#parseError(res);
+    let wireModel = params.model;
+    let res = await request(wireModel);
+    // Older nodes know only the old spelling. Neither a generic 404 nor an
+    // error type alone proves this is an unrecognized model.
+    if (wireModel === "b3iq/default" && res.status === 404) {
+      const error = await this.#parseError(res, true);
+      if (error.code !== "model_not_available") throw error;
+      signal.throwIfAborted();
+      wireModel = "b3os/default";
+      res = await request(wireModel);
     }
+    if (!res.ok) throw await this.#parseError(res);
 
     const data = (await res.json()) as {
       model?: string;
@@ -465,7 +477,8 @@ export class HttpB3IQClient implements B3IQClient {
       duration_ms,
       prompt_tokens: typeof data.usage?.prompt_tokens === "number" ? data.usage.prompt_tokens : null,
       completion_tokens: typeof data.usage?.completion_tokens === "number" ? data.usage.completion_tokens : null,
-      model: data.model || params.model,
+      model: res.headers.get("x-b3os-model") || data.model || wireModel,
+      wire_model: wireModel,
     };
   }
 }

@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { EventEmitter } from "node:events";
 import { B3IQError, estimateSwarmCostUsd } from "./b3iq.ts";
-import type { B3IQClient, ChatMessage, SandboxInfo } from "./b3iq.ts";
+import type { B3IQClient, ChatCompletionResult, ChatMessage, SandboxInfo } from "./b3iq.ts";
 import type { AppConfig } from "./config.ts";
 import type { SwarmDB } from "./db.ts";
 import { createUnifiedDiff } from "./diff.ts";
@@ -444,6 +444,15 @@ export class SwarmEngine {
     };
 
     const inferSemaphore = new AsyncSemaphore(3);
+    const inference: NonNullable<SwarmRecord["inference"]> = {
+      verified: false, models: [], alias_fallbacks: 0, roles: [],
+    };
+    const recordCompletion = (role: "architect" | "builder", result: ChatCompletionResult) => {
+      if (swarm.demo_mode || !result.wire_model) return;
+      if (!inference.roles.includes(role)) inference.roles.push(role);
+      if (!inference.models.includes(result.model)) inference.models.push(result.model);
+      if (result.wire_model !== swarm.model) inference.alias_fallbacks++;
+    };
 
     const logAgent = (agent: AgentNodeRecord, stream: AgentLogEntry["stream"], text: string) => {
       if (!text) return;
@@ -831,6 +840,7 @@ export class SwarmEngine {
             ),
           ]);
 
+          recordCompletion("architect", llmRes);
           architectBrief = llmRes.content.trim();
           architectAgent.infer_ms = llmRes.duration_ms;
           architectAgent.exec_ms = baselineExec.duration_ms;
@@ -940,6 +950,7 @@ export class SwarmEngine {
             );
 
             const llmRes = await this.#chatWithRetry(inferSemaphore, messages, attempt === 1 ? 0.15 : 0.25, 2400, signal);
+            recordCompletion("builder", llmRes);
             totalInferMs = roundMs(totalInferMs + llmRes.duration_ms);
             builderPromptTokens += llmRes.prompt_tokens ?? 0;
             builderCompletionTokens += llmRes.completion_tokens ?? 0;
@@ -1240,17 +1251,14 @@ export class SwarmEngine {
         vmSeconds: activeVmSeconds,
       });
 
-      const builderOk = builderAgent.status === "passed";
-      const redTeamOk = redTeamAgent.status === "passed";
-      const finalStatus = builderOk && redTeamOk ? "completed" : "failed";
-      const finalError = finalStatus === "completed"
-        ? null
-        : !builderOk
-          ? (builderAgent.error_message ?? "Builder unit tests failed")
-          : (redTeamAgent.error_message ?? "Red-team exploit verification failed");
+      const required = [builderAgent, ...(architectAgent ? [architectAgent] : []), redTeamAgent];
+      const failed = required.find((agent) => agent.status !== "passed");
+      inference.verified = !failed && inference.roles.includes("builder")
+        && (!architectAgent || inference.roles.includes("architect"));
 
       this.#db.updateSwarm(swarm.id, {
-        status: finalStatus,
+        status: failed ? "failed" : "completed",
+        inference,
         total_ms: totalMs,
         tests_passed: testsPassed,
         tests_total: testsTotal,
@@ -1269,7 +1277,7 @@ export class SwarmEngine {
         patch_sha256: patchSha,
         redteam_matrix: results.redteamMatrix,
         benchmark: results.benchmark,
-        error_message: finalError,
+        error_message: failed ? failed.error_message ?? `${failed.label} failed` : null,
         finished_at: new Date().toISOString(),
       });
     } catch (err) {
@@ -1277,6 +1285,7 @@ export class SwarmEngine {
       const finishedAt = new Date().toISOString();
       this.#db.updateSwarm(swarm.id, {
         status: "failed",
+        inference: { ...inference, verified: false },
         total_ms: roundMs(performance.now() - swarmStart),
         error_message: msg,
         finished_at: finishedAt,

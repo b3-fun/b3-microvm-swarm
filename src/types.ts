@@ -98,6 +98,12 @@ export interface SwarmRecord {
   prompt: string;
   vm_count: 2 | 4;
   model: string;
+  inference?: {
+    verified: boolean;
+    models: string[];
+    alias_fallbacks: number;
+    roles: Array<"architect" | "builder">;
+  } | null;
   status: SwarmStatus;
   execution_mode: ExecutionMode;
   fallback_reason: string | null;
