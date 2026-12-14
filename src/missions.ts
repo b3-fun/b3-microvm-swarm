@@ -1022,7 +1022,7 @@ if __name__ == "__main__":
 
 /**
  * Verified clean reference implementations used ONLY in offline DEMO_MODE=1 previews
- * and unit tests — live mode always synthesizes patches via real B3IQ `b3os/default`.
+ * and unit tests — live mode always synthesizes patches via real B3IQ `b3iq/default`.
  */
 export const DEMO_REFERENCE_SOLUTIONS: Record<string, string> = {
   "payments-zero-day": `import hmac

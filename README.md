@@ -94,6 +94,21 @@ DEMO_MODE=1 npm start   # http://localhost:8000
 
 </details>
 
+### Check live inference
+
+`/healthz` checks service readiness. After a new run, check its saved result. This command exits nonzero on a simulation, incomplete run, or missing evidence from the builder or the four-VM run’s architect.
+
+```sh
+curl -fsS "$BASE_URL/api/swarms/$SWARM_ID" | jq -e '
+  .swarm | .status == "completed" and .demo_mode == false and .inference.verified == true'
+```
+
+`inference.models` lists completion model IDs. `inference.roles` lists roles with live responses. `fallback_reason` describes VM scheduling only. Older runs have no inference record.
+
+If an older node returns HTTP 404 with code `model_not_available` for `b3iq/default`, the client tries `b3os/default` once within the original timeout. No other error or model triggers this alias change. To verify direct support, also require `.inference.alias_fallbacks == 0`. This count tracks successful compatibility responses.
+
+CLI 0.3.4 checks the model grant against the node’s advertised ID. Keep `b3os/default` in `infer.models` and `uses` when deploying with that version. `B3IQ_MODEL` selects the name the app requests.
+
 ---
 
 Apache-2.0 · Built on [B3IQ](https://b3iq.org) · [Browse all templates](https://b3iq.org/platform/templates)

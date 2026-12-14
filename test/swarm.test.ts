@@ -4,7 +4,7 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { createApp } from "../src/app.ts";
-import { B3IQError, estimateSwarmCostUsd, parseServerTiming } from "../src/b3iq.ts";
+import { B3IQError, HttpB3IQClient, estimateSwarmCostUsd, parseServerTiming } from "../src/b3iq.ts";
 import type { B3IQClient, CreateSandboxParams, ForkSandboxResult, SandboxInfo } from "../src/b3iq.ts";
 import { loadConfig } from "../src/config.ts";
 import { SwarmDB } from "../src/db.ts";
@@ -313,7 +313,7 @@ test("SQLite markInterruptedSwarms recovers crashed runs cleanly", () => {
     title: "Interrupted",
     prompt: "test",
     vm_count: 4,
-    model: "b3os/default",
+    model: "b3iq/default",
     status: "running",
     execution_mode: "cow_fork",
     fallback_reason: null,
@@ -400,3 +400,122 @@ test("queue-deadlock (4 VMs) and custom mission (2 VMs) execute cleanly end-to-e
   db.close();
 });
 
+test("loadConfig model: b3iq/default by default, B3OS_MODEL as the fallback, B3IQ_MODEL wins", () => {
+  assert.equal(loadConfig({}, []).model, "b3iq/default");
+  assert.equal(loadConfig({ B3OS_MODEL: "b3os/legacy-model" }, []).model, "b3os/legacy-model");
+  assert.equal(loadConfig({ B3IQ_MODEL: "b3iq/qwen3.5-9b", B3OS_MODEL: "b3os/legacy-model" }, []).model, "b3iq/qwen3.5-9b");
+  assert.equal(loadConfig({ B3IQ_MODEL: "   ", B3OS_MODEL: "b3os/legacy-model" }, []).model, "b3os/legacy-model");
+});
+
+test("b3iq.yaml grants the node ID and sets the public default", () => {
+  // Reads the manifest's plain block layout (infer: / models: / - id:, `KEY: value`, `- model/<id>`), not every form
+  // YAML allows (flow style, anchors); quotes around a value are stripped.
+  const manifest = fs.readFileSync(path.join(REPO_ROOT, "b3iq.yaml"), "utf8");
+  const unquote = (value: string | undefined) => value?.replace(/^(["'])(.*)\1$/, "$2");
+  const model = loadConfig({}, []).model;
+  const declared = unquote(/^infer:\n\s+models:\n\s+-\s+id:\s*(\S+)/m.exec(manifest)?.[1]);
+  const env = [...manifest.matchAll(/^\s+B3IQ_MODEL:\s*(\S+)\s*$/gm)].map((m) => unquote(m[1]));
+  const grants = [...manifest.matchAll(/^\s+-\s+["']?model\/([^\s"']+)["']?\s*$/gm)].map((m) => m[1]);
+  assert.equal(declared, "b3os/default", "infer.models[0].id");
+  assert.ok(env.length > 0, "services[].env.B3IQ_MODEL");
+  assert.ok(grants.length > 0, "services[].uses model/...");
+  assert.deepEqual([...new Set(env)], [model]);
+  assert.deepEqual([...new Set(grants)], [declared]);
+});
+
+test("retry only the default model's precise unavailable code once, within the original deadline", async (t) => {
+  const client = new HttpB3IQClient(loadConfig({ B3IQ_API_URL: "https://test.invalid" }));
+  const chat = (model = "b3iq/default", signal?: AbortSignal) =>
+    client.chatCompletion({ model, messages: [{ role: "user", content: "hello" }], temperature: 0, signal });
+  const replies: Response[] = [];
+  const sent: RequestInit[] = [];
+  const models = () => sent.map((init) => JSON.parse(String(init.body)).model);
+  t.mock.method(globalThis, "fetch", async (_url: string, init: RequestInit) => {
+    sent.push(init);
+    return replies.shift() ?? assert.fail("unexpected retry");
+  });
+  const ok = () => Response.json({ choices: [{ message: { content: "hello" } }] });
+  const unavailable = { code: "model_not_available" };
+  replies.push(ok());
+  assert.equal((await chat()).wire_model, "b3iq/default");
+  assert.deepEqual(models(), ["b3iq/default"]);
+
+  for (const body of [unavailable, { error: unavailable }]) {
+    sent.length = 0;
+    replies.push(Response.json(body, { status: 404 }), ok());
+    const result = await chat();
+    assert.equal(result.wire_model, "b3os/default");
+    assert.equal(result.model, "b3os/default");
+    assert.deepEqual(models(), ["b3iq/default", "b3os/default"]);
+    assert.ok(sent[0].signal);
+    assert.equal(sent[0].signal, sent[1].signal);
+    assert.deepEqual(sent[1].body, String(sent[0].body).replace("b3iq/default", "b3os/default"));
+  }
+
+  for (const [status, body, model] of [
+    [401, unavailable, "b3iq/default"],
+    [429, unavailable, "b3iq/default"],
+    [503, unavailable, "b3iq/default"],
+    [404, { type: "model_not_available" }, "b3iq/default"],
+    [404, { code: "unknown_route" }, "b3iq/default"],
+    [404, unavailable, "b3iq/custom"],
+    [404, unavailable, "b3os/default"],
+  ] as const) {
+    sent.length = 0;
+    replies.push(Response.json(body, { status }));
+    await assert.rejects(chat(model), { status });
+    assert.deepEqual(models(), [model]);
+  }
+  sent.length = 0;
+  replies.push(Response.json(unavailable, { status: 404 }), Response.json(unavailable, { status: 404 }));
+  await assert.rejects(chat(), { status: 404, code: "model_not_available" });
+  assert.deepEqual(models(), ["b3iq/default", "b3os/default"]);
+
+  sent.length = 0;
+  const controller = new AbortController();
+  replies.push(Response.json(unavailable, { status: 404 }));
+  const pending = chat("b3iq/default", controller.signal);
+  controller.abort();
+  await assert.rejects(pending, { name: "AbortError" });
+  assert.deepEqual(models(), ["b3iq/default"]);
+});
+
+test("live inference evidence follows required roles, independently of VM fallback or demo telemetry", async () => {
+  for (const mode of ["demo", "unavailable", "direct", "compatibility"] as const) {
+    const config = loadConfig({ DEMO_MODE: mode === "demo" ? "1" : "0" }, []);
+    const db = new SwarmDB(":memory:");
+    const client = new DemoB3IQClient({ fast: true });
+    client.execCommand = async () => ({
+      exit_code: 0, timed_out: false, stdout: "", stderr: "", signal: null, duration_ms: 1,
+    });
+    client.chatCompletion = async (params) => {
+      if (mode === "unavailable" && params.messages[0].content.includes("Architect")) {
+        throw new B3IQError(404, "model_not_available", "Unknown identifier");
+      }
+      return {
+        content: "x = 1", duration_ms: 1, model: "test-model",
+        wire_model: mode === "compatibility" ? "b3os/default" : params.model,
+        prompt_tokens: 10, completion_tokens: 3,
+      };
+    };
+    const engine = new SwarmEngine(config, db, client);
+    const app = createApp({ config, db, engine });
+    const { completion } = engine.launchSwarm({
+      preset_id: null, title: "Test", prompt: "Test",
+      vm_count: mode === "direct" ? 2 : 4,
+      source_code: "x = 0", test_code: "", redteam_code: "", bench_code: "",
+    });
+    const finished = await completion;
+    const response = await app.request(`/api/swarms/${finished.id}`);
+    const { swarm } = await response.json() as { swarm: typeof finished };
+    assert.equal(swarm.fallback_reason, null);
+    assert.equal(swarm.status, mode === "unavailable" ? "failed" : "completed");
+    assert.equal(swarm.inference?.verified, mode === "direct" || mode === "compatibility");
+    assert.equal(swarm.inference?.alias_fallbacks, mode === "compatibility" ? 2 : 0);
+    assert.deepEqual(swarm.inference?.models, mode === "demo" ? [] : ["test-model"]);
+    assert.deepEqual(swarm.inference?.roles.sort(),
+      mode === "demo" ? [] : mode === "compatibility" ? ["architect", "builder"] : ["builder"]);
+    assert.equal(engine.activeSandboxCount, 0);
+    db.close();
+  }
+});

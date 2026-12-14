@@ -210,14 +210,13 @@ function renderTopology() {
     modeChip.dataset.tone = "quiet";
   }
 
-  // Fallback banner when org concurrency cap triggers Wave MicroVM mode
   const fbBanner = $("fallback-banner");
-  if (swarm?.fallback_reason) {
-    fbBanner.textContent = swarm.fallback_reason;
-    fbBanner.hidden = false;
-  } else {
-    fbBanner.hidden = true;
-  }
+  const notes = [swarm?.fallback_reason];
+  if (swarm?.demo_mode) notes.push("Offline demo · simulated results");
+  else if (swarm?.inference?.alias_fallbacks) notes.push("Inference used the legacy model name.");
+  else if (swarm?.status === "completed" && !swarm.inference?.verified) notes.push("Live inference unverified.");
+  fbBanner.textContent = notes.filter(Boolean).join(" ");
+  fbBanner.hidden = !fbBanner.textContent;
 
   const errBanner = $("swarm-error-banner");
   if (swarm?.status === "failed" && swarm.error_message) {
@@ -438,7 +437,7 @@ function renderKpis() {
   if (swarm && swarm.cost_usd > 0) {
     $("kpi-cost").textContent = fmtCost(swarm.cost_usd);
     const toks = swarm.prompt_tokens + swarm.completion_tokens;
-    $("kpi-cost-sub").textContent = `${toks.toLocaleString()} tok · 0 external API keys`;
+    $("kpi-cost-sub").textContent = `${toks.toLocaleString()} tok · ${swarm.demo_mode ? "demo" : swarm.inference?.models.join(", ") || "model unverified"}`;
   } else {
     $("kpi-cost").textContent = "$0.000";
     $("kpi-cost-sub").textContent = "0 external API keys";

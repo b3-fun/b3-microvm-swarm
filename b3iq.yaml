@@ -2,6 +2,7 @@ version: 1
 name: microvm-swarm
 description: Live Firecracker microVM agent swarm with COW forking, egress-deny red-teaming, zero-key inference, and SQLite replay.
 
+# CLI 0.3.4 checks grants against the node ID. The app requests the public alias below.
 infer:
   models:
     - id: b3os/default
@@ -32,7 +33,7 @@ services:
     command: [node, src/server.ts]
     env:
       DATA_DIR: /tmp/swarm-data
-      B3IQ_MODEL: b3os/default
+      B3IQ_MODEL: b3iq/default
       SANDBOX_VCPU: "1"
       SANDBOX_MEMORY_MIB: "1024"
       PORT: "8000"

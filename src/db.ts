@@ -118,6 +118,10 @@ export class SwarmDB {
       CREATE INDEX IF NOT EXISTS idx_swarms_created_at ON swarms(created_at DESC);
       CREATE INDEX IF NOT EXISTS idx_agent_nodes_swarm ON agent_nodes(swarm_id, role_index);
     `);
+    // Replays recorded before inference tracking have no evidence.
+    if (!this.#db.prepare("SELECT 1 FROM pragma_table_info('swarms') WHERE name = 'inference_json'").get()) {
+      this.#db.exec("ALTER TABLE swarms ADD COLUMN inference_json TEXT");
+    }
   }
 
   ping(): boolean {
@@ -286,6 +290,7 @@ export class SwarmDB {
     if (patch.egress_blocked !== undefined) setField("egress_blocked", patch.egress_blocked ? 1 : 0);
     if (patch.speedup_x !== undefined) setField("speedup_x", patch.speedup_x);
     if (patch.ops_per_sec !== undefined) setField("ops_per_sec", patch.ops_per_sec);
+    if (patch.inference !== undefined) setField("inference_json", JSON.stringify(patch.inference));
     if (patch.cost_usd !== undefined) setField("cost_usd", patch.cost_usd);
     if (patch.prompt_tokens !== undefined) setField("prompt_tokens", patch.prompt_tokens);
     if (patch.completion_tokens !== undefined) setField("completion_tokens", patch.completion_tokens);
@@ -360,6 +365,7 @@ export class SwarmDB {
       prompt: String(row.prompt),
       vm_count: Number(row.vm_count) === 2 ? 2 : 4,
       model: String(row.model),
+      inference: parseJsonObject<NonNullable<SwarmRecord["inference"]>>(row.inference_json),
       status: String(row.status) as SwarmStatus,
       execution_mode: String(row.execution_mode) as ExecutionMode,
       fallback_reason: row.fallback_reason === null ? null : String(row.fallback_reason),
