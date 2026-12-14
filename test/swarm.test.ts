@@ -407,7 +407,7 @@ test("loadConfig model: b3iq/default by default, B3OS_MODEL as the fallback, B3I
   assert.equal(loadConfig({ B3IQ_MODEL: "   ", B3OS_MODEL: "b3os/legacy-model" }, []).model, "b3os/legacy-model");
 });
 
-test("b3iq.yaml names the config's default model everywhere it names one", () => {
+test("b3iq.yaml grants the node ID and sets the public default", () => {
   // Reads the manifest's plain block layout (infer: / models: / - id:, `KEY: value`, `- model/<id>`), not every form
   // YAML allows (flow style, anchors); quotes around a value are stripped.
   const manifest = fs.readFileSync(path.join(REPO_ROOT, "b3iq.yaml"), "utf8");
@@ -416,10 +416,11 @@ test("b3iq.yaml names the config's default model everywhere it names one", () =>
   const declared = unquote(/^infer:\n\s+models:\n\s+-\s+id:\s*(\S+)/m.exec(manifest)?.[1]);
   const env = [...manifest.matchAll(/^\s+B3IQ_MODEL:\s*(\S+)\s*$/gm)].map((m) => unquote(m[1]));
   const grants = [...manifest.matchAll(/^\s+-\s+["']?model\/([^\s"']+)["']?\s*$/gm)].map((m) => m[1]);
-  assert.equal(declared, model, "infer.models[0].id");
+  assert.equal(declared, "b3os/default", "infer.models[0].id");
   assert.ok(env.length > 0, "services[].env.B3IQ_MODEL");
   assert.ok(grants.length > 0, "services[].uses model/...");
-  assert.deepEqual([...new Set([...env, ...grants])], [model]);
+  assert.deepEqual([...new Set(env)], [model]);
+  assert.deepEqual([...new Set(grants)], [declared]);
 });
 
 test("retry only the default model's precise unavailable code once, within the original deadline", async (t) => {
