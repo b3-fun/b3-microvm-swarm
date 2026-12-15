@@ -25,7 +25,7 @@ const server = serve(
     port: config.port,
   },
   (info) => {
-    const modeLabel = config.demoMode ? "DEMO_MODE (offline simulator)" : `B3IQ (${config.b3iqApiUrl})`;
+    const modeLabel = config.demoMode ? "DEMO_MODE (offline simulator)" : "B3IQ";
     console.log(
       `[b3-microvm-swarm] Swarm OS listening on http://${info.address}:${info.port} · ${modeLabel} · model=${config.model} · db=${config.dbPath}`,
     );
