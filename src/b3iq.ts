@@ -155,7 +155,8 @@ export class HttpB3IQClient implements B3IQClient {
   ): Promise<ForkSandboxResult> {
     const started = performance.now();
     const { data: forks, response } = await this.#b3iq.sandboxes
-      .forkSandbox(sandboxId, { count, metadata }, within(30_000, signal))
+      // Asked once: past the org's sandbox limit a retry gets the same refusal, and the app switches to waves instead.
+      .forkSandbox(sandboxId, { count, metadata }, { ...within(30_000, signal), maxRetries: 0 })
       .withResponse();
     if (forks.data.length !== count) {
       throw new B3IQError({
