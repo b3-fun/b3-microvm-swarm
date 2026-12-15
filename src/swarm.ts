@@ -27,7 +27,7 @@ function roundMs(value: number): number {
 }
 
 function errorMessage(err: unknown): string {
-  if (err instanceof B3IQError) return `${err.code} (HTTP ${err.status}): ${err.detail}`;
+  if (err instanceof B3IQError && err.status !== null) return `${err.code} (HTTP ${err.status}): ${err.detail}`;
   if (err instanceof Error) return err.message;
   return String(err);
 }

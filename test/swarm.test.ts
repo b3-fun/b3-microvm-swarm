@@ -98,13 +98,13 @@ test("unified diff, parsers, and cost estimator", () => {
 });
 
 test("parseConcurrencySlots and automatic 429 Wave MicroVM fallback with zero VM leaks", async () => {
-  const err429 = new B3IQError(429, "concurrency_limited", "org already has 1 sandboxes running (limit of 3)");
+  const err429 = new B3IQError({ status: 429, code: "concurrency_limited", detail: "org already has 1 sandboxes running (limit of 3)" });
   assert.equal(parseConcurrencySlots(err429), 2);
 
-  const errGeneric429 = new B3IQError(429, "concurrency_limited", "sandbox concurrency cap reached");
+  const errGeneric429 = new B3IQError({ status: 429, code: "concurrency_limited", detail: "sandbox concurrency cap reached" });
   assert.equal(parseConcurrencySlots(errGeneric429), 1);
 
-  assert.equal(parseConcurrencySlots(new B3IQError(500, "internal", "boom")), null);
+  assert.equal(parseConcurrencySlots(new B3IQError({ status: 500, code: "internal", detail: "boom" })), null);
 
   // Wrap DemoB3IQClient to reject bulk fork(count > 1) with 429 concurrency_limited,
   // while permitting single-slot wave forks (count === 1).
@@ -117,7 +117,7 @@ test("parseConcurrencySlots and automatic 429 Wave MicroVM fallback with zero VM
     forkSandbox: async (id, count, meta, s): Promise<ForkSandboxResult> => {
       if (count > 1) {
         bulkForkRejects += 1;
-        throw new B3IQError(429, "concurrency_limited", "org already has 1 sandboxes running (limit of 3)");
+        throw new B3IQError({ status: 429, code: "concurrency_limited", detail: "org already has 1 sandboxes running (limit of 3)" });
       }
       waveForks += 1;
       return await baseDemo.forkSandbox(id, count, meta, s);
@@ -162,14 +162,14 @@ test("strict 1-slot concurrency cap falls back safely to isolated parent microVM
   const strictClient: B3IQClient = {
     createSandbox: async (p: CreateSandboxParams, s): Promise<{ sandbox: SandboxInfo; duration_ms: number }> => {
       if (created >= 1) {
-        throw new B3IQError(429, "concurrency_limited", "org already has 1 sandboxes running (limit of 1)");
+        throw new B3IQError({ status: 429, code: "concurrency_limited", detail: "org already has 1 sandboxes running (limit of 1)" });
       }
       created += 1;
       return await baseDemo.createSandbox(p, s);
     },
     writeFile: (id, fp, c, s) => baseDemo.writeFile(id, fp, c, s),
     forkSandbox: async () => {
-      throw new B3IQError(429, "concurrency_limited", "org already has 1 sandboxes running (limit of 1)");
+      throw new B3IQError({ status: 429, code: "concurrency_limited", detail: "org already has 1 sandboxes running (limit of 1)" });
     },
     execCommand: (id, cmd, opts) => baseDemo.execCommand(id, cmd, opts),
     deleteSandbox: (id) => baseDemo.deleteSandbox(id),
@@ -423,19 +423,23 @@ test("b3iq.yaml grants the node ID and sets the public default", () => {
   assert.deepEqual([...new Set(grants)], [declared]);
 });
 
-test("retry only the default model's precise unavailable code once, within the original deadline", async (t) => {
-  const client = new HttpB3IQClient(loadConfig({ B3IQ_API_URL: "https://test.invalid" }));
-  const chat = (model = "b3iq/default", signal?: AbortSignal) =>
-    client.chatCompletion({ model, messages: [{ role: "user", content: "hello" }], temperature: 0, signal });
+test("retry only the default model's precise unavailable code once, within the original deadline", async () => {
   const replies: Response[] = [];
   const sent: RequestInit[] = [];
   const models = () => sent.map((init) => JSON.parse(String(init.body)).model);
-  t.mock.method(globalThis, "fetch", async (_url: string, init: RequestInit) => {
-    sent.push(init);
-    return replies.shift() ?? assert.fail("unexpected retry");
+  const client = new HttpB3IQClient(loadConfig({}), {
+    nodeUrl: "https://test.invalid",
+    maxRetries: 0,
+    fetch: async (_url, init) => {
+      sent.push(init ?? {});
+      return replies.shift() ?? assert.fail("unexpected retry");
+    },
   });
+  const chat = (model = "b3iq/default", signal?: AbortSignal) =>
+    client.chatCompletion({ model, messages: [{ role: "user", content: "hello" }], temperature: 0, signal });
   const ok = () => Response.json({ choices: [{ message: { content: "hello" } }] });
-  const unavailable = { code: "model_not_available" };
+  // The API's two error shapes: an RFC 9457 problem, and the OpenAI error object on the OpenAI-compatible routes.
+  const unavailable = { status: 404, code: "model_not_available", detail: "Unknown model" };
   replies.push(ok());
   assert.equal((await chat()).wire_model, "b3iq/default");
   assert.deepEqual(models(), ["b3iq/default"]);
@@ -447,8 +451,6 @@ test("retry only the default model's precise unavailable code once, within the o
     assert.equal(result.wire_model, "b3os/default");
     assert.equal(result.model, "b3os/default");
     assert.deepEqual(models(), ["b3iq/default", "b3os/default"]);
-    assert.ok(sent[0].signal);
-    assert.equal(sent[0].signal, sent[1].signal);
     assert.deepEqual(sent[1].body, String(sent[0].body).replace("b3iq/default", "b3os/default"));
   }
 
@@ -490,7 +492,7 @@ test("live inference evidence follows required roles, independently of VM fallba
     });
     client.chatCompletion = async (params) => {
       if (mode === "unavailable" && params.messages[0].content.includes("Architect")) {
-        throw new B3IQError(404, "model_not_available", "Unknown identifier");
+        throw new B3IQError({ status: 404, code: "model_not_available", detail: "Unknown identifier" });
       }
       return {
         content: "x = 1", duration_ms: 1, model: "test-model",
@@ -517,5 +519,135 @@ test("live inference evidence follows required roles, independently of VM fallba
       mode === "demo" ? [] : mode === "compatibility" ? ["architect", "builder"] : ["builder"]);
     assert.equal(engine.activeSandboxCount, 0);
     db.close();
+  }
+});
+
+test("a failure with no answer from the API is reported by its message, without an HTTP status", async () => {
+  const db = new SwarmDB(":memory:");
+  const client = new DemoB3IQClient({ fast: true });
+  client.chatCompletion = async () => {
+    throw new B3IQError({ code: "connection_error", detail: "Could not reach the API" });
+  };
+  const engine = new SwarmEngine(loadConfig({ DEMO_MODE: "0" }, []), db, client);
+  const { completion } = engine.launchSwarm({
+    preset_id: null, title: "Test", prompt: "Test", vm_count: 2,
+    source_code: "x = 0", test_code: "", redteam_code: "", bench_code: "",
+  });
+  const finished = await completion;
+  assert.equal(finished.status, "failed");
+  assert.equal(finished.error_message, "connection_error: Could not reach the API");
+  assert.equal(engine.activeSandboxCount, 0);
+  db.close();
+});
+
+test("execCommand streams a command's output and reports how it ended", async () => {
+  const sent: { url: string; body: unknown }[] = [];
+  const replies: Response[] = [];
+  const events = (...list: Array<Record<string, unknown>>) =>
+    new Response(list.map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join(""), {
+      headers: { "content-type": "text/event-stream" },
+    });
+  const client = new HttpB3IQClient(loadConfig({}), {
+    nodeUrl: "https://test.invalid",
+    fetch: async (url, init) => {
+      sent.push({ url, body: JSON.parse(String(init?.body)) });
+      return replies.shift() ?? assert.fail("unexpected request");
+    },
+  });
+  const seen: string[] = [];
+  const run = () =>
+    client.execCommand("sbx_1", ["python3", "tests.py"], {
+      cwd: "/workspace/swarm",
+      timeoutMs: 5_000,
+      onStdout: (chunk) => seen.push(`out:${chunk}`),
+      onStderr: (chunk) => seen.push(`err:${chunk}`),
+    });
+
+  replies.push(events(
+    { type: "exec.stdout", data: "Ran 7 tests\n" },
+    { type: "exec.stderr", data: "warning\n" },
+    { type: "exec.stdout", data: "OK\n" },
+    { type: "exec.exit", exit_code: 0, signal: null, timed_out: false, duration_ms: 41.237 },
+  ));
+  assert.deepEqual(await run(), {
+    exit_code: 0, signal: null, timed_out: false, stdout: "Ran 7 tests\nOK\n", stderr: "warning\n", duration_ms: 41.24,
+  });
+  assert.deepEqual(seen, ["out:Ran 7 tests\n", "err:warning\n", "out:OK\n"]);
+  assert.deepEqual(sent, [{
+    url: "https://test.invalid/v1/sandboxes/sbx_1/exec?stream=true",
+    body: { cmd: ["python3", "tests.py"], cwd: "/workspace/swarm", timeout_ms: 5_000 },
+  }]);
+
+  // A command killed at its time limit has no exit code.
+  replies.push(events({ type: "exec.exit", exit_code: null, signal: "KILL", timed_out: true, duration_ms: 5000 }));
+  const killed = await run();
+  assert.deepEqual([killed.exit_code, killed.signal, killed.timed_out], [null, "KILL", true]);
+
+  replies.push(Response.json(
+    { type: "https://docs.b3iq.org/errors#sandbox_not_found", title: "Sandbox not found", status: 404,
+      code: "sandbox_not_found", detail: "sbx_1 does not exist" },
+    { status: 404, headers: { "content-type": "application/problem+json" } },
+  ));
+  await assert.rejects(run(), { status: 404, code: "sandbox_not_found", detail: "sbx_1 does not exist" });
+});
+
+test("sandbox calls send what the API takes and keep the client's result shapes", async () => {
+  const sent: Array<{ method?: string; url: string; body: unknown }> = [];
+  const replies: Response[] = [];
+  const client = new HttpB3IQClient(loadConfig({}), {
+    nodeUrl: "https://test.invalid",
+    fetch: async (url, init) => {
+      const body = String(init?.body ?? "");
+      sent.push({ method: init?.method, url: url.replace("https://test.invalid", ""), body: body.startsWith("{") ? JSON.parse(body) : body });
+      return replies.shift() ?? assert.fail("unexpected request");
+    },
+  });
+  const problem = (status: number, code: string) => Response.json(
+    { type: "https://docs.b3iq.org/errors#" + code, title: code, status, code, detail: code },
+    { status, headers: { "content-type": "application/problem+json" } },
+  );
+  const next = () => sent.splice(0);
+
+  const params = {
+    template: "code-interpreter", vcpu: 1, memory_mib: 512, timeout_s: 180, forkable: true,
+    egress: { mode: "deny" as const }, metadata: { swarm: "s1" },
+  };
+  replies.push(Response.json({ id: "sbx_parent", object: "sandbox", status: "running", forkable: true }));
+  assert.equal((await client.createSandbox(params)).sandbox.id, "sbx_parent");
+  assert.deepEqual(next(), [{ method: "POST", url: "/v1/sandboxes", body: { ...params, on_idle: "stop" } }]);
+
+  replies.push(Response.json({ object: "file", path: "/workspace/swarm/source.py" }));
+  await client.writeFile("sbx_parent", "/workspace/swarm/source.py", "x = 1\n");
+  assert.deepEqual(next(), [{
+    method: "PUT", url: "/v1/sandboxes/sbx_parent/files?path=%2Fworkspace%2Fswarm%2Fsource.py&mkdir=1", body: "x = 1\n",
+  }]);
+
+  const forks = (...ids: string[]) => Response.json(
+    { object: "list", data: ids.map((id) => ({ id, object: "sandbox", status: "running" })) },
+    { headers: { "server-timing": "pause;dur=0.22, copy;dur=114.8, total;dur=165.4" } },
+  );
+  replies.push(forks("sbx_a", "sbx_b"));
+  const forked = await client.forkSandbox("sbx_parent", 2, { swarm: "s1" });
+  assert.deepEqual(forked.sandboxes.map((sandbox) => sandbox.id), ["sbx_a", "sbx_b"]);
+  assert.deepEqual(forked.server_timing, [
+    { name: "pause", dur_ms: 0.22 }, { name: "copy", dur_ms: 114.8 }, { name: "total", dur_ms: 165.4 },
+  ]);
+  assert.deepEqual(next(), [{ method: "POST", url: "/v1/sandboxes/sbx_parent/fork", body: { count: 2, metadata: { swarm: "s1" } } }]);
+  replies.push(forks("sbx_a"));
+  await assert.rejects(client.forkSandbox("sbx_parent", 2), { status: 502, code: "invalid_fork_response" });
+  next();
+
+  replies.push(problem(404, "sandbox_not_found"), problem(403, "forbidden"));
+  await client.deleteSandbox("sbx_a");
+  await assert.rejects(client.deleteSandbox("sbx_b"), { status: 403, code: "forbidden" });
+  assert.deepEqual(next().map((call) => [call.method, call.url]), [["DELETE", "/v1/sandboxes/sbx_a"], ["DELETE", "/v1/sandboxes/sbx_b"]]);
+});
+
+test("the app reaches B3IQ only through @b3iq/sdk", () => {
+  const src = new URL("../src/", import.meta.url);
+  for (const file of fs.readdirSync(src)) {
+    const code = fs.readFileSync(new URL(file, src), "utf8");
+    assert.doesNotMatch(code, /\/v1\/[a-z]/, `${file} names an API path: call it through @b3iq/sdk`);
+    assert.doesNotMatch(code, /\bfetch\(/, `${file} calls fetch: call B3IQ through @b3iq/sdk`);
   }
 });

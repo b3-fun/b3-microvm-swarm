@@ -5,8 +5,6 @@ export interface AppConfig {
   host: string;
   dataDir: string;
   dbPath: string;
-  b3iqApiUrl: string;
-  b3iqApiKey: string | null;
   model: string;
   sandboxTemplate: string;
   sandboxVcpu: number;
@@ -24,17 +22,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, argv: string[] 
   const dataDir = path.resolve(env.DATA_DIR?.trim() || "./data");
   const dbPath = path.join(dataDir, "swarm.db");
 
-  const rawUrl = env.B3IQ_API_URL?.trim() || env.B3OS_API_URL?.trim() || "http://127.0.0.1:7700";
-  const b3iqApiUrl = rawUrl.replace(/\/+$/, "");
-
-  const rawKey = env.B3IQ_API_KEY?.trim() || env.B3OS_API_KEY?.trim() || "";
-  const isPlaceholder =
-    rawKey === "" ||
-    rawKey === "in-sandbox" ||
-    rawKey.startsWith("replace-with-") ||
-    rawKey === "changeme";
-  const b3iqApiKey = isPlaceholder ? null : rawKey;
-
   const model = env.B3IQ_MODEL?.trim() || env.B3OS_MODEL?.trim() || "b3iq/default";
   const demoFlag = argv.includes("--demo") || env.DEMO_MODE === "1" || env.DEMO_MODE === "true";
 
@@ -43,8 +30,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, argv: string[] 
     host,
     dataDir,
     dbPath,
-    b3iqApiUrl,
-    b3iqApiKey,
     model,
     sandboxTemplate: env.SANDBOX_TEMPLATE?.trim() || "code-interpreter",
     sandboxVcpu: parsePositiveInt(env.SANDBOX_VCPU, 1),
