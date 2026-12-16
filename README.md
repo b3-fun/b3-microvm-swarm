@@ -87,7 +87,7 @@ DEMO_MODE=1 npm start   # http://localhost:8000
 
 <br/>
 
-- **Built-in missions:** `payments-zero-day` (SQLi, timing auth, negative credit theft + `1.1.1.1:443` egress RST proof), `rate-limiter-10x` (O(1) 24-thread token bucket), `queue-deadlock` (AB/BA lock fix + 16-thread chaos), plus custom Python prompts.
+- **Built-in missions:** `payments-zero-day` (SQLi, timing auth, negative credit theft + an outbound TLS handshake with `1.1.1.1` that must get no answer), `rate-limiter-10x` (O(1) 24-thread token bucket), `queue-deadlock` (AB/BA lock fix + 16-thread chaos), plus custom Python prompts.
 - **Endpoints:** `GET /healthz`, `GET /api/presets`, `POST /api/swarms`, `GET /api/swarms/:id/events` (SSE), `GET/DELETE /api/swarms/:id`, `POST /api/eval`.
 - **Resilience:** Automatically falls back to Wave MicroVM mode if an org concurrency cap returns `429`, destroying every VM in `finally`.
 - **CI evals:** `b3iq.yaml` wires `POST /api/eval` to `evals/cases.jsonl`.

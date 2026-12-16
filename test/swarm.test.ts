@@ -1,8 +1,13 @@
 import assert from "node:assert/strict";
+import { execFile, execFileSync } from "node:child_process";
 import fs from "node:fs";
+import net, { type AddressInfo } from "node:net";
+import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import tls from "node:tls";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { createApp } from "../src/app.ts";
 import { B3IQError, HttpB3IQClient, estimateSwarmCostUsd, parseServerTiming } from "../src/b3iq.ts";
 import type { B3IQClient, CreateSandboxParams, ForkSandboxResult, SandboxInfo } from "../src/b3iq.ts";
@@ -10,7 +15,7 @@ import { loadConfig } from "../src/config.ts";
 import { SwarmDB } from "../src/db.ts";
 import { DemoB3IQClient } from "../src/demo.ts";
 import { createUnifiedDiff } from "../src/diff.ts";
-import { MISSION_PRESETS, STACK_COMPARISON, buildCustomMissionFiles, findMissionPreset } from "../src/missions.ts";
+import { EGRESS_PROBE, MISSION_PRESETS, STACK_COMPARISON, buildCustomMissionFiles, findMissionPreset } from "../src/missions.ts";
 import {
   SwarmEngine,
   extractCodeFromCompletion,
@@ -48,6 +53,61 @@ test("mission presets and custom mission scaffold", () => {
   assert.ok(custom.bench_code.includes("BENCH_JSON:"));
   assert.equal(STACK_COMPARISON.stacks.length, 3);
   assert.equal(STACK_COMPARISON.stacks[0].id, "b3iq");
+});
+
+// The outbound probe, run as the sandbox runs it, with 1.1.1.1 swapped for a server here. A blocked sandbox still opens
+// the connection (its guest takes it) and closes it without an answer: that has to read as blocked. The live demo said
+// "reachable" for exactly that until Dec 16, 2026.
+async function runProbe(port: number): Promise<{ blocked: boolean; detail: string }> {
+  const script = `import json, socket, ssl
+connect = socket.create_connection
+socket.create_connection = lambda address, timeout: connect(("127.0.0.1", ${port}), timeout=timeout)
+${EGRESS_PROBE}
+print(json.dumps(probe_egress()))`;
+  const { stdout } = await promisify(execFile)("python3", ["-c", script], { timeout: 20_000 });
+  const [blocked, detail] = JSON.parse(stdout) as [boolean, string];
+  return { blocked, detail };
+}
+
+async function withServer<T>(server: net.Server, run: (port: number) => Promise<T>): Promise<T> {
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  try {
+    return await run((server.address() as AddressInfo).port);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+}
+
+test("the outbound probe needs an answer: an opened connection that says nothing is blocked", async () => {
+  for (const script of [...MISSION_PRESETS.map((preset) => preset.redteam_code), buildCustomMissionFiles("x").redteam_code]) {
+    assert.ok(script.includes(EGRESS_PROBE));
+    assert.ok(script.includes("egress_blocked, egress_detail = probe_egress()"));
+    assert.equal(script.split("create_connection(").length, 2, "no second, bare connect");
+  }
+
+  const closes = net.createServer((socket) => {
+    socket.on("error", () => {});
+    socket.resume().end();
+  });
+  const shut = await withServer(closes, runProbe);
+  assert.equal(shut.blocked, true);
+  assert.match(shut.detail, /^No answer from 1\.1\.1\.1:443 \(\w+\): outbound traffic is blocked$/);
+
+  // A server that does answer, with a certificate made for this run.
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "swarm-probe-"));
+  try {
+    const [key, cert] = [path.join(dir, "key.pem"), path.join(dir, "cert.pem")];
+    execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", key, "-out", cert, "-days", "1", "-subj", "/CN=probe.test"], { stdio: "ignore" });
+    const answers = tls.createServer({ key: fs.readFileSync(key), cert: fs.readFileSync(cert) }, (socket) => {
+      socket.on("error", () => {});
+      socket.resume().end();
+    });
+    const open = await withServer(answers, runProbe);
+    assert.equal(open.blocked, false);
+    assert.match(open.detail, /^1\.1\.1\.1:443 answered \(TLSv1\.\d\): outbound traffic is open$/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("unified diff, parsers, and cost estimator", () => {
