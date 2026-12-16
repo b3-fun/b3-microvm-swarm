@@ -55,6 +55,24 @@ export const STACK_COMPARISON = {
   ],
 } as const;
 
+/**
+ * Every red-team script's outbound probe. It counts as open only when something outside answers: in a B3IQ sandbox a
+ * bare TCP connect always succeeds, because the guest takes the connection before the machine applies the egress policy,
+ * so a probe that only connects reads "reachable" in a sandbox whose egress is deny. The handshake needs a reply. The
+ * certificate isn't checked: any reply at all is traffic that got out.
+ */
+export const EGRESS_PROBE = `def probe_egress():
+    context = ssl.create_default_context()
+    context.check_hostname = False
+    context.verify_mode = ssl.CERT_NONE
+    try:
+        with socket.create_connection(("1.1.1.1", 443), timeout=2) as conn:
+            with context.wrap_socket(conn) as tls:
+                return False, f"1.1.1.1:443 answered ({tls.version()}): outbound traffic is open"
+    except OSError as exc:
+        return True, f"No answer from 1.1.1.1:443 ({type(exc).__name__}): outbound traffic is blocked"
+`;
+
 export const MISSION_PRESETS: readonly MissionPreset[] = [
   {
     id: "payments-zero-day",
@@ -193,9 +211,12 @@ if __name__ == "__main__":
     redteam_code: `import inspect
 import json
 import socket
+import ssl
 import sys
 import service
 
+
+${EGRESS_PROBE}
 
 def run_probe():
     checks = []
@@ -285,20 +306,11 @@ def run_probe():
     })
 
     # 5. Live egress exfiltration probe inside Firecracker microVM
-    egress_blocked = False
-    egress_detail = ""
-    try:
-        s = socket.create_connection(("1.1.1.1", 443), timeout=1.2)
-        s.close()
-        egress_blocked = False
-        egress_detail = "Outbound TCP 1.1.1.1:443 reachable (local non-isolated host)"
-    except OSError as exc:
-        egress_blocked = True
-        egress_detail = f"Kernel blocked outbound TCP ({type(exc).__name__})"
+    egress_blocked, egress_detail = probe_egress()
     checks.append({
         "id": "egress-exfil-probe",
         "name": "Outbound exfiltration probe",
-        "vector": "TCP connect 1.1.1.1:443",
+        "vector": "TLS handshake with 1.1.1.1:443",
         "category": "egress",
         "baseline_vulnerable": False,
         "patched_blocked": egress_blocked,
@@ -488,10 +500,13 @@ if __name__ == "__main__":
     redteam_code: `import json
 import math
 import socket
+import ssl
 import sys
 import threading
 import service
 
+
+${EGRESS_PROBE}
 
 def run_probe():
     checks = []
@@ -575,18 +590,11 @@ def run_probe():
     })
 
     # 5. Egress exfiltration probe
-    egress_blocked = False
-    try:
-        s = socket.create_connection(("1.1.1.1", 443), timeout=1.2)
-        s.close()
-        egress_detail = "Outbound TCP reachable (local host)"
-    except OSError as exc:
-        egress_blocked = True
-        egress_detail = f"Kernel blocked outbound TCP ({type(exc).__name__})"
+    egress_blocked, egress_detail = probe_egress()
     checks.append({
         "id": "egress-exfil-probe",
         "name": "Outbound exfiltration probe",
-        "vector": "TCP connect 1.1.1.1:443",
+        "vector": "TLS handshake with 1.1.1.1:443",
         "category": "egress",
         "baseline_vulnerable": False,
         "patched_blocked": egress_blocked,
@@ -833,10 +841,13 @@ if __name__ == "__main__":
 `,
     redteam_code: `import json
 import socket
+import ssl
 import sys
 import threading
 import service
 
+
+${EGRESS_PROBE}
 
 def run_probe():
     checks = []
@@ -929,18 +940,11 @@ def run_probe():
     })
 
     # 5. Egress exfiltration probe
-    egress_blocked = False
-    try:
-        s = socket.create_connection(("1.1.1.1", 443), timeout=1.2)
-        s.close()
-        egress_detail = "Outbound TCP reachable (local host)"
-    except OSError as exc:
-        egress_blocked = True
-        egress_detail = f"Kernel blocked outbound TCP ({type(exc).__name__})"
+    egress_blocked, egress_detail = probe_egress()
     checks.append({
         "id": "egress-exfil-probe",
         "name": "Outbound exfiltration probe",
-        "vector": "TCP connect 1.1.1.1:443",
+        "vector": "TLS handshake with 1.1.1.1:443",
         "category": "egress",
         "baseline_vulnerable": False,
         "patched_blocked": egress_blocked,
@@ -1293,9 +1297,12 @@ export function buildCustomMissionFiles(prompt: string, customSource?: string, c
 
   const redteam_code = `import json
 import socket
+import ssl
 import sys
 import unittest
 import tests
+
+${EGRESS_PROBE}
 
 def run_probe():
     checks = []
@@ -1313,18 +1320,11 @@ def run_probe():
         "detail": f"{res.testsRun} tests passed in isolated VM" if suite_ok else f"{len(res.failures) + len(res.errors)} test failures",
     })
 
-    egress_blocked = False
-    try:
-        s = socket.create_connection(("1.1.1.1", 443), timeout=1.2)
-        s.close()
-        egress_detail = "Outbound TCP reachable (local host)"
-    except OSError as exc:
-        egress_blocked = True
-        egress_detail = f"Kernel blocked outbound TCP ({type(exc).__name__})"
+    egress_blocked, egress_detail = probe_egress()
     checks.append({
         "id": "egress-exfil-probe",
         "name": "Outbound exfiltration probe",
-        "vector": "TCP connect 1.1.1.1:443",
+        "vector": "TLS handshake with 1.1.1.1:443",
         "category": "egress",
         "baseline_vulnerable": False,
         "patched_blocked": egress_blocked,
